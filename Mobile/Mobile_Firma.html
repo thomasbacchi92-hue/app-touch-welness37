@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Firma Elettronica - TOUCH WELNESS</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <style>
+        /* TEMA FORZATO LIGHT (Ignora il Night Mode del telefono) */
+        :root { 
+            --bg: #ffffff; 
+            --panel: #f8fafc; 
+            --text: #000000; 
+            --accent: #2563eb; 
+            --gold: #b45309; 
+            --border: #cccccc; 
+            --green: #15803d; 
+            --red: #b91c1c; 
+        }
+
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 0; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+
+        .header { 
+            text-align: center; 
+            padding: 10px; 
+            background: #fff;
+            border-bottom: 1px solid var(--border); 
+            flex-shrink: 0;
+        }
+
+        /* 3/4 dello schermo per il documento */
+        .document-area { 
+            height: 55vh; 
+            background: #fff; 
+            padding: 15px; 
+            overflow-y: auto; 
+            font-size: 13px; 
+            line-height: 1.4; 
+            border-bottom: 2px solid var(--border);
+        }
+
+        /* 1/4 dello schermo per la firma */
+        .signature-section {
+            height: 25vh;
+            background: #f1f5f9;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .signature-box { 
+            position: relative; 
+            flex: 1;
+            background: #fff; 
+            border: 1px solid var(--border); 
+            border-radius: 8px; 
+            touch-action: none; 
+        }
+
+        #sigCanvas { width: 100%; height: 100%; cursor: crosshair; }
+
+        .sig-overlay { 
+            position: absolute; 
+            inset: 0; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            background: rgba(255,255,255,0.8); 
+            pointer-events: none;
+        }
+
+        .actions { 
+            display: flex; 
+            gap: 10px; 
+            padding: 10px; 
+            background: #fff;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .btn { 
+            flex: 1; 
+            padding: 14px; 
+            border-radius: 8px; 
+            border: none; 
+            font-weight: 900; 
+            cursor: pointer; 
+            text-transform: uppercase; 
+            font-size: 12px;
+        }
+
+        .btn-save { background: var(--green); color: #fff; }
+        .btn-cancel { background: #e2e8f0; color: #000; }
+        .btn-clear { background: transparent; border: 1px solid var(--border); padding: 8px; font-size: 10px; width: 100px; align-self: flex-end;}
+
+        /* MODALE POPUP CENTRALE */
+        .modal-overlay { 
+            display: none; 
+            position: fixed; 
+            inset: 0; 
+            background: rgba(0,0,0,0.7); 
+            z-index: 1000; 
+            align-items: center; 
+            justify-content: center; 
+            padding: 20px;
+        }
+        .modal-box { 
+            background: #fff; 
+            padding: 25px; 
+            border-radius: 16px; 
+            text-align: center; 
+            max-width: 300px; 
+            width: 100%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .touch-cb { display: inline-block; width: 22px; height: 22px; text-align: center; border: 1px solid #000; cursor: pointer; font-weight: bold; background: #fff; margin-right: 5px;}
+    </style>
+</head>
+<body>
+
+<div id="resultModal" class="modal-overlay">
+    <div class="modal-box">
+        <i id="modalIcon" class="material-icons-round" style="font-size: 48px; margin-bottom: 10px;">check_circle</i>
+        <h3 id="modalTitle" style="margin: 0 0 10px 0;">Salvato!</h3>
+        <p id="modalMsg" style="font-size: 14px; color: #666; margin-bottom: 20px;">Documento archiviato con successo.</p>
+        <button class="btn btn-save w-100" style="width: 100%;" onclick="closeAndReturn()">OK</button>
+    </div>
+</div>
+
+<div class="header">
+    <div style="font-weight: 900; color: var(--gold); font-size: 14px;">MODULO PRIVACY E CONSENSI</div>
+    <div id="opInfo" style="font-size: 10px; color: #666;">Caricamento...</div>
+</div>
+
+<div class="document-area" id="docContent">Preparazione documento in corso...</div>
+
+<div class="signature-section">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:11px; font-weight:bold; color:var(--accent)">FIRMA DEL CLIENTE:</span>
+        <button class="btn-clear" onclick="clearCanvas()">PULISCI</button>
+    </div>
+    <div class="signature-box">
+        <div class="sig-overlay" id="sigOverlay">
+            <span style="font-size: 11px; font-weight: bold; color: #999;">FIRMA QUI COL DITO</span>
+        </div>
+        <canvas id="sigCanvas"></canvas>
+    </div>
+</div>
+
+<div class="actions">
+    <button class="btn btn-cancel" onclick="window.history.back()">ANNULLA</button>
+    <button class="btn btn-save" id="btnFinalSave" onclick="processSave()">ACCETTA E SALVA</button>
+</div>
+
+<script>
+    const sId = localStorage.getItem("tw_structure_id");
+    const uNick = localStorage.getItem("tw_user");
+    const urlParams = new URLSearchParams(window.location.search);
+    const clientName = urlParams.get('cliente') || 'Ospite';
+
+    const fbConfig = {
+        apiKey: "AIzaSyCrDuK7SWHdbzrJR-pNpxmRwGnZgV2Dd2Y",
+        authDomain: "touch-welness-massage.firebaseapp.com",
+        databaseURL: "https://touch-welness-massage-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "touch-welness-massage",
+        storageBucket: "touch-welness-massage.firebasestorage.app"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(fbConfig);
+
+    async function loadDocument() {
+        document.getElementById('opInfo').innerText = `Struttura: ${sId} | Op: ${uNick}`;
+        try {
+            const snap = await firebase.database().ref(`MASTER_ADMIN_DB/structures_data/${sId}`).once('value');
+            const data = snap.val() || {};
+            const activeDocs = data.settings?.active_docs || [];
+            const contracts = data.contracts || {};
+            
+            let html = "";
+            activeDocs.forEach(name => {
+                for(let k in contracts) {
+                    if((contracts[k].documentName || k) === name && contracts[k].testoGenerato) {
+                        html += contracts[k].testoGenerato;
+                    }
+                }
+            });
+
+            if(!html) html = "<p style='text-align:center'>Nessun documento configurato.</p>";
+
+            const today = new Date().toLocaleDateString('it-IT');
+            html = html
+                .replace(/\{\{NOME_CLIENTE\}\}/gi, `<b>${clientName}</b>`)
+                .replace(/\{\{DATA_FIRMA\}\}/gi, today)
+                .replace(/\{\{NOME_STRUTTURA\}\}/gi, sId);
+
+            // Auto-Check e trasformazione in pulsanti touch
+            html = html.replace(/☐(?=[\s\S]{0,40}Relax)/gi, '☑');
+            html = html.replace(/☐(?=[\s\S]{0,80}buona salute)/gi, '☑');
+            html = html.replace(/☐/g, '<span class="touch-cb" onclick="this.innerText = (this.innerText===\'☐\'?\'☑\':\'☐\')">☐</span>');
+
+            document.getElementById('docContent').innerHTML = html;
+            initCanvas();
+        } catch(e) { console.error(e); }
+    }
+
+    let canvas = document.getElementById('sigCanvas');
+    let ctx = canvas.getContext('2d');
+    let isDrawing = false;
+    let hasSigned = false;
+
+    function initCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+    }
+
+    const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+
+    const start = (e) => { 
+        e.preventDefault(); 
+        isDrawing = true; 
+        document.getElementById('sigOverlay').style.display = 'none';
+        const p = getPos(e); 
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); 
+    };
+    const move = (e) => { 
+        e.preventDefault(); 
+        if(!isDrawing) return; 
+        const p = getPos(e); 
+        ctx.lineTo(p.x, p.y); ctx.stroke(); 
+    };
+    const stop = () => { isDrawing = false; hasSigned = true; };
+
+    canvas.addEventListener('touchstart', start, {passive:false});
+    canvas.addEventListener('touchmove', move, {passive:false});
+    canvas.addEventListener('touchend', stop);
+
+    function clearCanvas() { 
+        ctx.clearRect(0, 0, canvas.width, canvas.height); 
+        hasSigned = false; 
+        document.getElementById('sigOverlay').style.display = 'flex';
+    }
+
+    async function processSave() {
+        if(!hasSigned) return alert("Firma obbligatoria!");
+        const btn = document.getElementById('btnFinalSave');
+        btn.disabled = true; btn.innerText = "Salvataggio...";
+
+        try {
+            const snap = await firebase.database().ref('MASTER_ADMIN_DB/global_customers').once('value');
+            const list = snap.val() || {};
+            let cId = Object.keys(list).find(k => list[k].nome?.toLowerCase() === clientName.toLowerCase());
+            if(!cId) cId = "CUST_" + Date.now();
+
+            const finalHtml = document.getElementById('docContent').innerHTML;
+            const signature = canvas.toDataURL('image/png');
+
+            await firebase.database().ref(`MASTER_ADMIN_DB/global_customers/${cId}/docs`).push({
+                dataInserimento: new Date().toLocaleString('it-IT'),
+                nomeDoc: "Consenso Privacy Mobile",
+                link: "#",
+                rawHtml: finalHtml,
+                rawSignature: signature,
+                struttura: sId,
+                operatore: uNick
+            });
+
+            await firebase.database().ref(`MASTER_ADMIN_DB/global_customers/${cId}`).update({ 
+                privacy: true, 
+                lastPrivacyDate: new Date().toLocaleDateString('it-IT') 
+            });
+
+            showResult(true);
+        } catch(e) { 
+            showResult(false);
+            btn.disabled = false; btn.innerText = "ACCETTA E SALVA";
+        }
+    }
+
+    function showResult(success) {
+        const modal = document.getElementById('resultModal');
+        const icon = document.getElementById('modalIcon');
+        if(!success) {
+            icon.innerText = "error"; icon.style.color = "var(--red)";
+            document.getElementById('modalTitle').innerText = "Errore";
+            document.getElementById('modalMsg').innerText = "Impossibile connettersi al server.";
+        }
+        modal.style.display = "flex";
+    }
+
+    function closeAndReturn() {
+        window.history.back();
+    }
+
+    window.onload = loadDocument;
+</script>
+</body>
+</html>

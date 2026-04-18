@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Admin MASTER - TOUCH WELNESS</title>
+
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="https://via.placeholder.com/192">
+
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script> 
+
+<style>
+  :root { 
+      --bg-body: #0f172a; --bg-panel: #1e293b; --border-line: #334155; 
+      --text-main: #f8fafc; --text-muted: #94a3b8; 
+      --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --red: #ef4444; --purple: #a855f7;
+  }
+  :root.light-theme {
+      --bg-body: #f8fafc; --bg-panel: #ffffff; --border-line: #e2e8f0;
+      --text-main: #0f172a; --text-muted: #64748b;
+  }
+
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, sans-serif; background: var(--bg-body); margin: 0; display: flex; height: 100vh; overflow: hidden; color: var(--text-main); transition: 0.3s; }
+  
+  .mobile-header { display: none; background: var(--bg-body); color: var(--text-main); padding: 15px 20px; justify-content: space-between; align-items: center; z-index: 50; border-bottom: 1px solid var(--border-line); width: 100%; flex-shrink: 0; }
+  .sidebar-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:90; backdrop-filter: blur(2px); }
+  
+  .sidebar { width: 260px; background: var(--bg-body); color: var(--text-main); border-right: 1px solid var(--border-line); display: flex; flex-direction: column; padding: 20px; box-shadow: 4px 0 15px rgba(0,0,0,0.5); z-index: 100; transition: left 0.3s ease; flex-shrink:0; overflow-y:auto; }
+  .logo { font-size: 18px; font-weight: 900; color: var(--gold); margin-bottom: 30px; text-align: center; letter-spacing: 1px; border-bottom: 1px solid var(--border-line); padding-bottom: 20px; }
+  .nav-item { padding: 15px; margin-bottom: 8px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--text-muted); transition: 0.2s; border: 1px solid transparent; }
+  .nav-item:hover, .nav-item.active { background: rgba(56, 189, 248, 0.1); color: var(--accent); border-color: var(--accent); }
+
+  .main-content { flex: 1; padding: 30px; overflow-y: auto; position: relative; }
+  .view-section { display: none; animation: fade 0.3s ease; }
+  .view-section.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card { background: var(--bg-panel); border-radius: 16px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); margin-bottom: 25px; border: 1px solid var(--border-line); transition: 0.3s; }
+  h2, h3 { margin-top: 0; color: var(--gold); display:flex; justify-content:space-between; align-items:center; flex-wrap: wrap; gap:10px; }
+  h2 { font-size: 20px; border-bottom: 2px solid var(--border-line); padding-bottom: 10px; margin-bottom: 20px; text-transform: uppercase; }
+  h3 { font-size: 16px; margin-bottom: 15px; border-bottom: 1px solid var(--border-line); padding-bottom: 8px; color: var(--text-main); }
+  
+  label { font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; display: block; margin-bottom: 5px; }
+  input, select, textarea { width: 100%; padding: 12px; border: 1px solid var(--border-line); border-radius: 8px; font-size: 14px; outline: none; margin-bottom: 15px; background: var(--bg-body); color: var(--text-main); color-scheme: dark; transition: 0.2s; }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+  
+  .btn-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 12px 20px; background: var(--accent); color: #0f172a; border: none; border-radius: 8px; font-weight: 900; cursor: pointer; transition: 0.2s; white-space: nowrap; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+  .btn-action:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.5); }
+  .btn-action.w-100 { width: 100%; }
+  .btn-sm { padding: 8px 15px; font-size: 12px; margin:0; }
+  
+  .btn-red { background: rgba(239, 68, 68, 0.1); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); box-shadow: none; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-gold { background: var(--gold); color: #0f172a; }
+  .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border-line); box-shadow: none; }
+
+  .list-row { background: var(--bg-body); padding: 15px; border-radius: 10px; border: 1px solid var(--border-line); display: flex; justify-content: space-between; align-items: center; margin-bottom:10px; transition:0.2s; }
+  .clickable:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.05); cursor: pointer; transform: translateX(5px); }
+  .row-info b { color: var(--text-main); display: block; font-size:15px; }
+  .row-info span { font-size: 12px; color: var(--text-muted); }
+  
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; background: var(--bg-panel); }
+  .data-table th { color: var(--text-muted); padding: 12px; border-bottom: 2px solid var(--border-line); font-size: 11px; text-transform: uppercase; background: var(--bg-body); position: sticky; top:0; }
+  .data-table td { padding: 12px; border-bottom: 1px solid var(--border-line); color: var(--text-main); }
+  
+  .badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; display:inline-block; }
+  .b-pren { background: rgba(56, 189, 248, 0.1); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); } 
+  .b-eseg { background: rgba(16, 185, 129, 0.1); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); } 
+  .b-elim { background: rgba(239, 68, 68, 0.1); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-box { background: var(--bg-panel); padding: 30px; border-radius: 20px; width: 90%; max-width: 500px; text-align: left; box-shadow: 0 20px 50px rgba(0,0,0,0.8); border: 1px solid var(--border-line); max-height:90vh; overflow-y:auto;}
+  .modal-box.center { text-align: center; }
+  
+  .btn-icon { background: none; border: none; cursor: pointer; color: var(--text-muted); transition: 0.2s; padding:5px; display:flex; align-items:center; justify-content:center;}
+  .btn-icon:hover { color: var(--accent); transform: scale(1.1); }
+  .btn-del { color: var(--red); } .btn-del:hover { color: #f87171; }
+
+  .tabs-header { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border-line); overflow-x: auto; padding-bottom:5px; }
+  .tab-btn { padding: 10px 15px; background: none; border: none; cursor: pointer; font-weight: bold; color: var(--text-muted); border-bottom: 3px solid transparent; white-space: nowrap; transition: 0.2s; }
+  .tab-btn:hover { color: var(--text-main); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 20px; }
+  .stat-card { padding: 15px; text-align: center; background: var(--bg-body); border-radius: 12px; border: 1px solid var(--border-line); border-bottom: 4px solid var(--accent); box-shadow: 0 4px 10px rgba(0,0,0,0.3);}
+  .stat-val { font-size: 32px; font-weight: 900; color: var(--text-main); margin: 5px 0; }
+  .stat-lbl { font-size: 10px; color: var(--text-muted); font-weight: bold; text-transform: uppercase; }
+
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-line); transition: .4s; border-radius: 24px; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  input:checked + .slider { background-color: var(--green); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  #toastBlue { visibility: hidden; min-width: 250px; background: var(--toast-blue, #2563eb); color: white; text-align: center; border-radius: 10px; padding: 16px; position: fixed; right: 30px; bottom: 30px; z-index: 9999; opacity: 0; transition: 0.3s; font-weight: bold; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+  #toastBlue.show { visibility: visible; opacity: 1; bottom: 40px; }
+
+  @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .mobile-header { display: flex; }
+      .sidebar { position: fixed; left: -300px; top: 0; height: 100vh; padding-top: 20px; }
+      .sidebar.open { left: 0; }
+      .sidebar-overlay.open { display: block; }
+      .main-content { padding: 15px; overflow-x: hidden; }
+      .card { padding: 15px; }
+      .data-table { display: block; overflow-x: auto; white-space: nowrap; }
+  }
+</style>
+<script>
+    if(localStorage.getItem('tw_admin_theme') === 'light') { document.documentElement.classList.add('light-theme'); }
+</script>
+</head>
+<body>
+
+<div id="toastBlue">Notifica</div>
+
+<div class="mobile-header">
+    <div style="font-weight:900; color:var(--gold); letter-spacing:1px">TOUCH WELNESS <span style="font-size:10px; color:var(--text-muted)">ADMIN</span></div>
+    <button class="btn-icon" style="color:var(--text-main)" onclick="document.getElementById('adminSidebar').classList.add('open'); document.getElementById('sidebarOverlay').classList.add('open');"><i class="material-icons-round">menu</i></button>
+</div>
+<div id="sidebarOverlay" class="sidebar-overlay" onclick="this.classList.remove('open'); document.getElementById('adminSidebar').classList.remove('open');"></div>
+
+<div id="structActionModal" class="modal-overlay" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+        <h3 style="color:var(--gold); margin-top:0; border:none;"><i class="material-icons-round" style="vertical-align:middle; color:var(--red)">warning</i> Gestione Struttura</h3>
+        <p style="color:var(--text-muted); font-size:13px; margin-bottom:20px">Scegli l'azione da eseguire per questa struttura.</p>
+        <button id="btnArchiviaStruttura" class="btn-action btn-gold w-100" style="margin-bottom:10px" onclick="app.toggleArchiveStructure(true)">ARCHIVIA STRUTTURA</button>
+        <button class="btn-action btn-red w-100" onclick="app.promptDeleteStructure()">ELIMINA STRUTTURA DEFINITIVAMENTE</button>
+        <div id="deleteStructAuthArea" style="display:none; margin-top:20px; padding-top:20px; border-top:1px solid var(--border-line);">
+            <label style="color:var(--red)"><i class="material-icons-round" style="font-size:14px; vertical-align:middle">lock</i> Password Master</label>
+            <input type="password" id="delStructPwd" placeholder="Inserisci Password Master">
+            <button class="btn-action btn-red w-100" style="margin-top:10px" onclick="app.confirmDeleteStructure()">CONFERMA ELIMINAZIONE</button>
+        </div>
+        <button class="btn-action btn-outline w-100" style="margin-top:15px;" onclick="document.getElementById('structActionModal').style.display='none'">ANNULLA</button>
+    </div>
+</div>
+
+<div id="editGenDocModal" class="modal-overlay" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box" style="max-width:800px; width:95%;">
+        <h3 style="border:none; color:var(--accent); margin-top:0;">Modifica Documento Intestato</h3>
+        <input type="hidden" id="egd_docId">
+        <div class="form-group">
+            <label>Testo Documento</label>
+            <textarea id="egd_content" rows="20" style="resize:vertical; font-family:monospace; font-size:12px;"></textarea>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:15px">
+            <button class="btn-action btn-outline w-100" onclick="document.getElementById('editGenDocModal').style.display='none'">ANNULLA</button>
+            <button class="btn-action btn-green w-100" onclick="app.saveEditedDoc()"><i class="material-icons-round">save</i> SALVA MODIFICHE</button>
+        </div>
+    </div>
+</div>
+
+<div id="nativeContent" class="main-content">
+    
+    <div id="view-stats" class="view-section active">
+        <div class="card">
+            <h2>Panoramica Generale</h2>
+            <p style="font-size:13px; color:var(--text-muted)">Seleziona una struttura dalla lista per vedere i dettagli e le statistiche approfondite.</p>
+            <div style="overflow-x:auto;">
+                <table class="data-table" style="margin-top:20px;">
+                    <thead><tr><th>Nome Struttura</th><th>Codice ID</th><th style="text-align:right">Azione</th></tr></thead>
+                    <tbody id="globalStatsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-structures" class="view-section">
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:20px">
+            <div class="card"><h2>Crea Nuova Struttura</h2><div class="form-group"><label>Nome Hotel / Centro</label><input type="text" id="strName"></div><div class="form-group"><label>ID Univoco</label><input type="text" id="strId" style="text-transform:uppercase" placeholder="NO SPAZI (usa _ )"></div><button class="btn-action w-100" onclick="app.addStructure()">CREA STRUTTURA</button></div>
+            <div class="card"><h2>Elenco Strutture Attive</h2><div id="structureList"></div></div>
+        </div>
+    </div>
+
+    <div id="view-structure-detail" class="view-section">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px">
+            <button onclick="app.switchView('structures')" style="background:none; border:none; cursor:pointer; font-weight:bold; color:var(--text-muted); display:flex; align-items:center; gap:5px; padding:0; transition:0.2s;"><i class="material-icons-round">arrow_back</i> TORNA ELENCO</button>
+            <button onclick="app.openStructActionModal()" class="btn-action btn-sm btn-outline" style="color:var(--red); border-color:var(--red);"><i class="material-icons-round">delete_sweep</i> GESTIONE STRUTTURA</button>
+        </div>
+        <div class="card">
+            <h2 id="detailTitle" style="border:none; margin-bottom:5px; color:var(--accent)">Dettaglio Struttura</h2>
+            
+            <div class="tabs-header">
+                <button class="tab-btn active" onclick="app.openTab('stats', this)">Statistiche</button>
+                <button class="tab-btn" onclick="app.openTab('info', this)">Anagrafica & Accessi</button>
+                <button class="tab-btn" onclick="app.openTab('staff', this)">Personale</button>
+                <button class="tab-btn" style="color:var(--purple);" onclick="app.openIframeTab('admin_turni.html', this)"><i class="material-icons-round" style="font-size:14px; vertical-align:middle;">calendar_month</i> Planning Turni</button>
+                <button class="tab-btn" onclick="app.openTab('struct-treatments', this)">Trattamenti</button>
+                <button class="tab-btn" style="color:var(--green);" onclick="app.openTab('wh', this)"><i class="material-icons-round" style="font-size:14px; vertical-align:middle;">inventory_2</i> Magazzino</button>
+                <button class="tab-btn" onclick="app.openTab('lic', this)">Licenze & Contratti</button>
+                <button class="tab-btn" onclick="app.openTab('docs', this)">Documenti Struttura</button>
+            </div>
+            
+            <div id="tab-stats" class="tab-content active">
+                <div style="display:flex; gap:10px; margin-bottom:20px; background:var(--bg-body); padding:15px; border-radius:12px; border:1px solid var(--border-line); align-items:center; flex-wrap:wrap">
+                    <b style="color:var(--gold); margin-right:10px"><i class="material-icons-round" style="vertical-align:middle">filter_alt</i> Filtra Mese:</b>
+                    <select id="fYear" style="margin:0; width:100px" onchange="app.calculateStructStats()"><option value="2024">2024</option><option value="2025">2025</option><option value="2026">2026</option></select>
+                    <select id="fMonth" style="margin:0; width:150px" onchange="app.calculateStructStats()">
+                        <option value="01">Gennaio</option><option value="02">Febbraio</option><option value="03">Marzo</option><option value="04">Aprile</option>
+                        <option value="05">Maggio</option><option value="06">Giugno</option><option value="07">Luglio</option><option value="08">Agosto</option>
+                        <option value="09">Settembre</option><option value="10">Ottobre</option><option value="11">Novembre</option><option value="12">Dicembre</option>
+                    </select>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:20px; margin-bottom:25px">
+                    <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden">
+                        <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line)">Performance per Operatore</h3>
+                        <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Operatore</th><th>Eseguiti</th><th>Fatturato</th></tr></thead><tbody id="statsOpTable"></tbody></table></div>
+                    </div>
+                    <div>
+                        <h3 style="margin:0 0 15px 0; border:none;">Totali Generali Struttura</h3>
+                        <div class="stats-grid" style="grid-template-columns: 1fr 1fr; margin:0">
+                            <div class="stat-card" style="border-bottom-color:var(--accent)"><div class="stat-lbl">Prenotati</div><div class="stat-val" id="sPren">0</div><div class="stat-euro" style="color:var(--accent)" id="ePren">0.00 €</div></div>
+                            <div class="stat-card" style="border-bottom-color:var(--green)"><div class="stat-lbl">Eseguiti</div><div class="stat-val" id="sEseg">0</div><div class="stat-euro" style="color:var(--green)" id="eEseg">0.00 €</div></div>
+                            <div class="stat-card" style="border-bottom-color:var(--red)"><div class="stat-lbl">Annullati</div><div class="stat-val" id="sElim">0</div><div class="stat-euro" style="color:var(--red)" id="eElim">0.00 €</div></div>
+                            <div class="stat-card" style="border-bottom-color:var(--gold)"><div class="stat-lbl">Pagati</div><div class="stat-val" id="sPag">0</div><div class="stat-euro" style="color:var(--gold)" id="ePag">0.00 €</div></div>
+                        </div>
+                    </div>
+                </div>
+                <div style="border: 1px solid var(--border-line); border-radius: 12px; overflow:hidden">
+                    <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line)">Elenco Appuntamenti Mensili</h3>
+                    <div style="overflow-x: auto;"><table class="data-table"><thead><tr><th>Stato</th><th>Data/Ora</th><th>Cliente</th><th>Trattamento</th><th>Operatore</th><th>Causale</th></tr></thead><tbody id="structStatsTable"></tbody></table></div>
+                    <div id="paginationControls" style="padding:15px; background:var(--bg-panel); border-top:1px solid var(--border-line)"></div>
+                </div>
+            </div>
+
+            <div id="tab-info" class="tab-content">
+                <div style="background:var(--bg-body); padding:20px; border-radius:12px; margin-bottom:20px; border:1px solid var(--border-line)">
+                    <b style="color:var(--accent); font-size:14px; margin-bottom:10px; display:block">CREDENZIALI CLIENT SPA (Area Operativa)</b>
+                    <p style="font-size:12px; color:var(--text-muted); margin-top:0; margin-bottom:15px;">Da usare sul Tablet in cabina per gestire ed eseguire appuntamenti.</p>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom:20px;">
+                        <div><label>Username SPA</label><input type="text" id="d_spaNick"></div>
+                        <div><label>Password SPA</label><input type="text" id="d_spaPass"></div>
+                    </div>
+                    <b style="color:var(--purple); font-size:14px; margin-bottom:10px; border-top:1px solid var(--border-line); padding-top:20px; display:block">CREDENZIALI CLIENT RECEPTION (Direzione)</b>
+                    <p style="font-size:12px; color:var(--text-muted); margin-top:0; margin-bottom:15px;">Da usare alla Reception per l'area finanziaria e configurazioni.</p>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px;">
+                        <div><label>Username Reception</label><input type="text" id="d_recNick"></div>
+                        <div><label>Password Reception</label><input type="text" id="d_recPass"></div>
+                    </div>
+                </div>
+                <div style="background:var(--bg-body); padding:20px; border-radius:12px; margin-bottom:20px; border:1px solid var(--border-line)">
+                    <b style="color:var(--accent); font-size:14px; margin-bottom:15px; display:block"><i class="material-icons-round" style="vertical-align:middle; font-size:16px;">business</i> ANAGRAFICA STRUTTURA (FISICA)</b>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom: 25px;">
+                        <div><label>Indirizzo Struttura</label><input type="text" id="d_s_addr"></div>
+                        <div><label>Città (CAP, Prov)</label><input type="text" id="d_s_city"></div>
+                        <div><label>Telefono</label><input type="text" id="d_s_tel"></div>
+                        <div><label>Email Pubblica</label><input type="text" id="d_s_email"></div>
+                    </div>
+                    <b style="color:var(--gold); font-size:14px; margin-bottom:15px; border-top:1px solid var(--border-line); padding-top:20px; display:block"><i class="material-icons-round" style="vertical-align:middle; font-size:16px;">account_balance</i> SOCIETÀ GESTORE (FATTURAZIONE)</b>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px;">
+                        <div style="grid-column: 1 / -1"><label>Ragione Sociale</label><input type="text" id="d_g_ragione"></div>
+                        <div><label>Indirizzo Legale</label><input type="text" id="d_g_addr"></div>
+                        <div><label>Città Legale</label><input type="text" id="d_g_city"></div>
+                        <div><label>P.IVA / C.F.</label><input type="text" id="d_g_piva"></div>
+                        <div><label>Codice SDI</label><input type="text" id="d_g_sdi"></div>
+                        <div><label>PEC</label><input type="text" id="d_g_pec"></div>
+                    </div>
+                </div>
+                <button class="btn-action w-100" style="margin-bottom: 25px;" onclick="app.saveInfo()"><i class="material-icons-round">save</i> AGGIORNA DATI E CREDENZIALI</button>
+            </div>
+
+            <div id="tab-staff" class="tab-content">
+                <div style="border:1px solid rgba(251, 191, 36, 0.3); border-radius:12px; overflow:hidden; margin-bottom: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);">
+                    <h3 style="margin:0; padding:15px; background:rgba(251, 191, 36, 0.05); color:var(--gold); border-bottom:1px solid rgba(251, 191, 36, 0.2)"><i class="material-icons-round" style="vertical-align:middle; font-size:18px;">admin_panel_settings</i> Responsabili SPA</h3>
+                    <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Nickname</th><th>Nome e Cognome</th><th>Telefono</th><th style="text-align:right">Azione</th></tr></thead><tbody id="structManagerTable"></tbody></table></div>
+                </div>
+                <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden">
+                    <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line)"><i class="material-icons-round" style="vertical-align:middle; font-size:18px;">badge</i> Collaboratori Cabina</h3>
+                    <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Nickname</th><th>Nome e Cognome</th><th>Telefono</th><th style="text-align:right">Azione</th></tr></thead><tbody id="structStaffTable"></tbody></table></div>
+                </div>
+            </div>
+
+            <div id="tab-struct-treatments" class="tab-content">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:20px">
+                    <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden">
+                        <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line); display:flex; justify-content:space-between; align-items:center;">Archivio Globale<button class="btn-action btn-sm btn-gold" style="margin:0;" onclick="app.addAllStructTreatments()">ABILITA TUTTI</button></h3>
+                        <div style="max-height:600px; overflow-y:auto"><table class="data-table"><thead><tr><th>Tecnica</th><th>Pz/Dur</th><th style="text-align:right">Azione</th></tr></thead><tbody id="stGlobalTreatments"></tbody></table></div>
+                    </div>
+                    <div style="border:1px solid rgba(16, 185, 129, 0.3); border-radius:12px; overflow:hidden">
+                        <h3 style="margin:0; padding:15px; background:rgba(16, 185, 129, 0.1); color:var(--green); border-bottom:1px solid rgba(16, 185, 129, 0.2)">Tecniche Abilitate SPA</h3>
+                        <div style="max-height:600px; overflow-y:auto"><table class="data-table"><thead><tr><th>Tecnica</th><th>Pz/Dur</th><th style="text-align:right">Rimuovi</th></tr></thead><tbody id="stEnabledTreatments"></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-wh" class="tab-content">
+                <div id="pendingShipmentsArea" style="margin-bottom:20px;"></div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:20px">
+                    <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden">
+                        <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line)">Giacenze Struttura</h3>
+                        <div style="max-height:400px; overflow-y:auto"><table class="data-table"><thead><tr><th>Articolo</th><th>Costo</th><th>Giacenza</th><th>Unità</th></tr></thead><tbody id="whAdminInventory"></tbody></table></div>
+                    </div>
+                    <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden">
+                        <h3 style="margin:0; padding:15px; background:var(--bg-body); border-bottom:1px solid var(--border-line)">Registro Movimenti Locali</h3>
+                        <div style="max-height:400px; overflow-y:auto"><table class="data-table"><thead><tr><th>Data</th><th>Azione</th><th>Articolo</th><th>Q.tà</th><th>Operatore</th></tr></thead><tbody id="whAdminLogs"></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-lic" class="tab-content">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:20px">
+                    <div style="border:1px solid var(--border-line); border-radius:12px; padding:20px; background:var(--bg-body)">
+                        <h3 style="margin-top:0; border:none;">Scadenza Licenza Software</h3>
+                        <input type="text" id="lic_exp_date" readonly style="font-weight:bold; text-align:center; font-size:18px; color:var(--accent); margin-bottom:15px">
+                        <div style="display:flex; gap:10px; margin-bottom:15px">
+                            <button class="btn-action btn-sm btn-outline w-100" onclick="app.updateLicense(1)">+1 MESE</button>
+                            <button class="btn-action btn-sm btn-outline w-100" onclick="app.updateLicense(6)">+6 MESI</button>
+                        </div>
+                        <button class="btn-action btn-red w-100" onclick="app.toggleSuspend()">SOSPENDI / ATTIVA LICENZA</button>
+                    </div>
+
+                    <div style="border:1px solid var(--border-line); border-radius:12px; padding:20px; background:var(--bg-body)">
+                        <h3 style="margin-top:0; border:none;">Carica Allegato (Manuale)</h3>
+                        <div style="margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid var(--border-line)">
+                            <label>Caricamento File Esterno Struttura</label>
+                            <input type="file" id="fileContrattoStruttura" style="padding:8px; margin-bottom:10px">
+                            <button class="btn-action btn-sm" onclick="app.uploadContract('struttura')"><i class="material-icons-round">upload_file</i> CLOUD</button>
+                        </div>
+                        <div>
+                            <label>Caricamento File Operatore</label>
+                            <select id="selOpContratto" style="padding:10px; margin-bottom:10px"><option value="">-- Seleziona Operatore --</option></select>
+                            <input type="file" id="fileContrattoOp" style="padding:8px; margin-bottom:10px">
+                            <button class="btn-action btn-sm" onclick="app.uploadContract('operatore')"><i class="material-icons-round">upload_file</i> CLOUD</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-docs" class="tab-content">
+                <div style="border:1px solid var(--border-line); border-radius:12px; overflow:hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.2);">
+                    <div style="padding:20px; background:var(--bg-body); border-bottom:1px solid var(--border-line);">
+                        <h3 style="margin:0 0 10px 0; border:none; display:flex; align-items:center; gap:8px;"><i class="material-icons-round" style="color:var(--accent)">rule_folder</i> File Generati & Impostazioni Tablet</h3>
+                        <p style="font-size:12px; color:var(--text-muted); margin:0; line-height:1.5;">Usa gli interruttori <b style="color:var(--green)">INVIA A TABLET</b> per decidere quali moduli far firmare alla reception.</p>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead><tr><th>Data</th><th>Nome File Intestato</th><th style="text-align:center; color:var(--accent);">INVIA A TABLET</th><th style="text-align:right">Modifica</th></tr></thead>
+                            <tbody id="structDocsTableMerged"><tr><td colspan='4' style='text-align:center; padding:20px;'>Caricamento...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-iframe-container" class="tab-content" style="height: 75vh; padding: 0;">
+                <iframe id="structTabFrame" style="width:100%; height:100%; border:none; border-radius:12px; background:var(--bg-panel);"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-privacy" class="view-section">
+        <div class="card">
+            <h2><i class="material-icons-round" style="color:var(--accent); vertical-align:middle;">cloud_done</i> Archivio Privacy Google Drive</h2>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:20px;">Seleziona la struttura per visualizzare l'elenco dei clienti e aprire i PDF direttamente da Drive.</p>
+            <select id="docStrSelect" class="form-input" onchange="if(window.app && app.loadPrivacyDocs) app.loadPrivacyDocs()"><option value="">Seleziona Struttura...</option></select>
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead><tr><th>Data Appuntamento</th><th>Ospite / Camera</th><th>Telefono</th><th>Operatore Resp.</th><th>File su Drive</th></tr></thead>
+                    <tbody id="privacyDocsTable"><tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted)">Seleziona una struttura.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<iframe id="moduleFrame" style="display:none; flex:1; width:100%; height:100%; border:none; background:var(--bg-body);"></iframe>
+
+<script>
+    // LOGICA "DOCUMENTI" INIETTATA
+    function renderMergedStructDocs(structId) {
+        const tbody = document.getElementById('structDocsTableMerged'); if(!tbody || !structId) return;
+        firebase.database().ref(`MASTER_ADMIN_DB/structures_data/${structId}`).once('value').then(snap => {
+            const structData = snap.val() || {}; const docs = structData.contracts || {}; const activeDocs = (structData.settings && structData.settings.active_docs) ? structData.settings.active_docs : [];
+            tbody.innerHTML = ''; let count = 0;
+            Object.entries(docs).forEach(([docId, doc]) => {
+                if(doc.testoGenerato) {
+                    count++; const docName = doc.documentName || docId; const isChecked = activeDocs.includes(docName) ? "checked" : "";
+                    const toggleHtml = `<label class="switch" style="transform: scale(0.8); margin:0;"><input type="checkbox" onchange="toggleTabletDoc('${structId}', '${docName}', this.checked)" ${isChecked}><span class="slider"></span></label>`;
+                    tbody.innerHTML += `<tr style="background:var(--bg-body)"><td style="color:var(--text-muted); font-size:12px">${doc.date || '-'}</td><td><b style="color:var(--text-main); font-size:14px;">${docName}</b></td><td style="text-align:center; background:rgba(0,0,0,0.1); border-left:1px solid var(--border-line); border-right:1px solid var(--border-line);">${toggleHtml}</td><td style="text-align:right; white-space:nowrap;"><button class="btn-action btn-sm btn-outline" onclick="if(window.app) app.openEditGenDoc('${docId}')"><i class="material-icons-round" style="font-size:14px;">edit</i> MODIFICA</button></td></tr>`;
+                }
+            });
+            if(count === 0) tbody.innerHTML = "<tr><td colspan='4' style='text-align:center; padding:30px; color:var(--text-muted)'>Nessun file generato. Vai in Gestione Documenti.</td></tr>";
+        });
+    }
+
+    window.toggleTabletDoc = function(structId, docName, isAdding) {
+        const ref = firebase.database().ref(`MASTER_ADMIN_DB/structures_data/${structId}/settings/active_docs`);
+        ref.once('value').then(snap => {
+            let activeDocs = snap.val() || [];
+            if(isAdding) { if(!activeDocs.includes(docName)) activeDocs.push(docName); } else { activeDocs = activeDocs.filter(d => d !== docName); }
+            ref.set(activeDocs).then(() => { const t = document.getElementById("toastBlue"); t.innerHTML = `<i class="material-icons-round" style="vertical-align:middle; margin-right:5px">check_circle</i> Impostazione Aggiornata`; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); });
+        });
+    };
+
+    document.addEventListener('click', (e) => { 
+        if(e.target.innerText === 'Documenti Struttura' || (e.target.closest('.tab-btn') && e.target.closest('.tab-btn').innerText.includes('Documenti'))) { 
+            if(window.app && window.app.currentId) renderMergedStructDocs(window.app.currentId); 
+        } 
+    });
+
+    function updateAdminThemeUI() {
+        const isLight = localStorage.getItem('tw_admin_theme') === 'light';
+        if(isLight) document.documentElement.classList.add('light-theme');
+        else document.documentElement.classList.remove('light-theme');
+    }
+    
+    document.addEventListener("DOMContentLoaded", () => {
+        updateAdminThemeUI(); 
+        const td = new Date(); const ySel = document.getElementById('fYear'); const mSel = document.getElementById('fMonth'); 
+        if(ySel) ySel.value = td.getFullYear(); if(mSel) mSel.value = String(td.getMonth() + 1).padStart(2, '0');
+        setTimeout(() => { if(window.innerWidth <= 768) { const btn = document.getElementById('mobileCloseBtn'); if(btn) btn.style.display = 'block'; } }, 100);
+    });
+</script>
+
+<script src="Admin_Menu.js"></script>
+<script src="Admin_Core.js"></script>
+
+</body>
+</html>

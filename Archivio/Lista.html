@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lista Appuntamenti SPA - TOUCH WELNESS</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="../System.js"></script>
+<script src="../Menu.js"></script>
+<style>
+  :root { 
+      --bg-body: #0f172a; --bg-panel: #1e293b; --border-line: #334155; 
+      --text-main: #f8fafc; --text-muted: #94a3b8; 
+      --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --red: #ef4444; 
+  }
+
+  body { font-family: -apple-system, sans-serif; background: var(--bg-body); margin: 0; display: flex; flex-direction: column; height: 100vh; color: var(--text-main); }
+  * { box-sizing: border-box; }
+
+  /* NAVBAR */
+  .navbar { background: var(--bg-body); color: var(--text-main); padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; z-index: 20; border-bottom: 1px solid var(--border-line); width: 100%; flex-shrink: 0; }
+  .btn-menu { background: var(--gold); color: #0f172a; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 900; cursor: pointer; display:flex; align-items:center; gap:8px; font-size: 14px; box-shadow: 0 3px 0 #b45309; }
+  .btn-menu:active { transform: translateY(3px); box-shadow: none; }
+
+  /* ZONA FILTRI (TOP BAR) */
+  .top-bar { background: var(--bg-panel); padding: 20px 25px; display: flex; flex-direction: column; gap: 15px; border-bottom: 2px solid var(--border-line); flex-shrink: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+  .filter-row { display: flex; gap: 15px; width: 100%; max-width: 1400px; margin: 0 auto; align-items: center; flex-wrap: wrap; }
+  
+  .search-box { display: flex; align-items: center; background: var(--bg-body); padding: 12px 15px; border-radius: 8px; flex: 1; min-width: 250px; border: 1px solid var(--border-line); transition: border-color 0.3s; }
+  .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+  .search-box input { border: none; background: transparent; color: var(--text-main); font-size: 14px; outline: none; width: 100%; margin-left: 10px; }
+  
+  .filter-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 140px; }
+  .filter-group label { font-size: 11px; color: var(--text-muted); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+  
+  /* STILE CUSTOM PER MENU A TENDINA IN TEMA DARK */
+  .filter-select, .filter-input { 
+      appearance: none; -webkit-appearance: none; -moz-appearance: none;
+      background-color: var(--bg-body); 
+      color: var(--text-main); 
+      border: 1px solid var(--border-line); 
+      padding: 12px 35px 12px 15px; 
+      border-radius: 8px; 
+      outline: none; 
+      font-size: 13px; 
+      font-weight: bold; 
+      cursor: pointer; 
+      color-scheme: dark;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 18px;
+      transition: all 0.2s;
+  }
+  .filter-select:focus, .filter-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+  .filter-select option { background-color: var(--bg-panel); color: var(--text-main); font-weight: bold; padding: 10px; }
+  .filter-input { background-image: none; padding: 12px 15px; cursor: text; font-weight: normal; }
+
+  /* FILTRI AVANZATI */
+  .advanced-filters { display: none; width: 100%; max-width: 1400px; margin: 0 auto; gap: 15px; flex-wrap: wrap; padding-top: 20px; border-top: 1px dashed var(--border-line); animation: fadeIn 0.3s ease; }
+  .advanced-filters.open { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .btn-adv-filters { background: rgba(56, 189, 248, 0.1); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 12px; transition: 0.2s; margin-left: auto; height: 100%; }
+  .btn-adv-filters:hover { background: var(--accent); color: #0f172a; }
+
+  .btn-excel { background: #10b981; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: 0.3s; margin-left: auto; height: 100%; }
+  .btn-excel:hover { background: #059669; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(16,185,129,0.4); }
+
+  /* CONTENUTO PRINCIPALE E TABELLA */
+  .main-content { flex: 1; padding: 25px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
+  .list-container { width: 100%; max-width: 1600px; display: flex; flex-direction: column; gap: 15px; }
+
+  .table-responsive { width: 100%; overflow-x: auto; background: var(--bg-panel); border-radius: 12px; border: 1px solid var(--border-line); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+  .compact-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .compact-table th { padding: 15px; border-bottom: 2px solid var(--border-line); color: var(--text-muted); background: var(--bg-body); white-space: nowrap; font-size: 12px; font-weight: 900; text-transform: uppercase; position: sticky; top: 0; z-index: 2;}
+  .compact-table td { padding: 15px; border-bottom: 1px solid var(--border-line); color: var(--text-main); vertical-align: middle; transition: background-color 0.2s; }
+  
+  .compact-table tr:hover td { background-color: rgba(255,255,255,0.03); }
+  .compact-table tr.row-eseguito td { background-color: rgba(251, 191, 36, 0.15) !important; }
+  .compact-table tr.row-eseguito td:first-child { border-left: 4px solid var(--gold); }
+  .compact-table tr.row-pagato td { background-color: rgba(16, 185, 129, 0.15) !important; }
+  .compact-table tr.row-pagato td:first-child { border-left: 4px solid var(--green); }
+
+  .link-blue { color: #38bdf8; text-decoration: none; font-weight: bold; cursor: pointer; transition: 0.2s; }
+  .link-blue:hover { text-decoration: underline; color: #7dd3fc; }
+  .client-name { font-weight: bold; text-transform: uppercase; cursor: pointer; transition: 0.2s; }
+  .client-name:hover { color: var(--accent); }
+
+  .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-line); transition: .3s; border-radius: 20px; }
+  .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  input:checked + .slider { background-color: var(--green); }
+  input:checked + .slider:before { transform: translateX(14px); }
+  input.eseg-switch:checked + .slider { background-color: var(--gold); }
+
+  /* MODALI (EDIT, DELETE E CRM) */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(4px); padding: 15px; }
+  .modal-box { background: var(--bg-panel); padding: 25px; border-radius: 16px; width: 100%; max-width: 450px; border: 1px solid var(--border-line); box-shadow: 0 10px 30px rgba(0,0,0,0.8); max-height: 90vh; overflow-y: auto; }
+  .modal-box.large-modal { max-width: 900px; padding: 40px; }
+  .modal-box.large-modal h2 { font-size: 26px; }
+  .modal-box.large-modal .stat-card { padding: 20px; }
+  .modal-box.large-modal .stat-val { font-size: 24px; font-weight: 900; }
+
+  .form-group-modal { margin-bottom: 15px; width: 100%; position: relative; }
+  .form-group-modal label { display: block; font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; }
+  
+  .btn-save { width: 100%; padding: 14px; background: var(--accent); color: #0f172a; border: none; border-radius: 8px; font-weight: 900; cursor: pointer; margin-top: 10px; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; font-size:14px; }
+  .btn-save i { font-size: 18px; }
+  .btn-save:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+  .btn-wa { background: rgba(16, 185, 129, 0.1) !important; color: var(--green) !important; border: 1px solid rgba(16, 185, 129, 0.3) !important; }
+  .btn-del { background: rgba(239, 68, 68, 0.1) !important; color: var(--red) !important; border: 1px solid rgba(239, 68, 68, 0.3) !important; }
+  .btn-outline { background: transparent !important; color: var(--text-muted) !important; border: 1px solid var(--border-line) !important; }
+
+  .tabs-header { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border-line); overflow-x: auto; padding-bottom:5px; }
+  .tab-btn { padding: 10px 20px; background: none; border: none; cursor: pointer; font-weight: bold; color: var(--text-muted); border-bottom: 3px solid transparent; white-space: nowrap; transition: 0.2s; font-size: 14px;}
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .stat-card { padding: 15px; text-align: center; background: var(--bg-body); border-radius: 12px; border: 1px solid var(--border-line); border-bottom: 4px solid var(--accent); }
+  .stat-lbl { font-size: 11px; color: var(--text-muted); font-weight: bold; text-transform: uppercase; margin-bottom:8px; }
+
+  #toastBlue { visibility: hidden; min-width: 250px; background-color: var(--toast-blue, #2563eb); color: #fff; text-align: center; border-radius: 8px; padding: 12px; position: fixed; right: 30px; bottom: 30px; z-index: 9999; font-size: 14px; font-weight: bold; opacity: 0; transition: 0.5s; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+  #toastBlue.show { visibility: visible; opacity: 1; bottom: 40px; }
+</style>
+</head>
+<body>
+
+<div id="toastBlue"><i class="material-icons-round" style="vertical-align:middle; font-size:16px;">info</i> <span id="toastMsg">Notifica</span></div>
+
+<div class="navbar">
+  <div style="font-weight:900; color:var(--text-main); letter-spacing:1px; font-size: 18px;">LISTA APPUNTAMENTI SPA</div>
+  <button class="btn-menu" onclick="window.toggleMenu(event)">MENU <i class="material-icons-round">menu</i></button>
+</div>
+
+<div class="top-bar">
+    <div class="filter-row" style="justify-content: space-between;">
+        <div class="search-box" style="flex: 1; max-width: 400px;">
+            <i class="material-icons-round" style="color:var(--text-muted)">search</i>
+            <input type="text" id="searchInput" placeholder="Digita almeno 5 caratteri per ricerca globale..." autocomplete="off">
+        </div>
+        
+        <button class="btn-excel" onclick="exportDataToExcel()">
+            <i class="material-icons-round">table_chart</i> ESPORTA EXCEL
+        </button>
+    </div>
+
+    <div class="filter-row" style="align-items: flex-end;">
+        <div class="filter-group">
+            <label>Anno</label>
+            <select class="filter-select" id="fAnno" onchange="clearAdvancedDates(); renderList()">
+                <option value="all">Tutti gli Anni</option>
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>Mese</label>
+            <select class="filter-select" id="fMese" onchange="clearAdvancedDates(); renderList()">
+                <option value="all">Tutti i Mesi</option>
+                <option value="01">Gennaio</option>
+                <option value="02">Febbraio</option>
+                <option value="03">Marzo</option>
+                <option value="04">Aprile</option>
+                <option value="05">Maggio</option>
+                <option value="06">Giugno</option>
+                <option value="07">Luglio</option>
+                <option value="08">Agosto</option>
+                <option value="09">Settembre</option>
+                <option value="10">Ottobre</option>
+                <option value="11">Novembre</option>
+                <option value="12">Dicembre</option>
+            </select>
+        </div>
+        
+        <div class="filter-group">
+            <label>Operatore</label>
+            <select class="filter-select" id="fOperatore" onchange="renderList()">
+                <option value="all">Tutti gli Operatori</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label>Tipologia Servizio</label>
+            <select class="filter-select" id="fTipo" onchange="handleTypeChange()">
+                <option value="all">Tutte le Tipologie</option>
+                <option value="spa">SPA / Percorsi</option>
+                <option value="massaggi">Massaggi</option>
+            </select>
+        </div>
+        
+        <div class="filter-group">
+            <label>Stato Pagamento</label>
+            <select class="filter-select" id="fStato" onchange="renderList()">
+                <option value="all">Tutti gli Stati</option>
+                <option value="eseguito">Solo Eseguiti</option>
+                <option value="pagato">Solo Pagati</option>
+                <option value="dapagare">Da Pagare</option>
+            </select>
+        </div>
+
+        <button class="btn-adv-filters" id="btnToggleAdv" onclick="toggleAdvancedFilters()">
+            <i class="material-icons-round">tune</i> FILTRI AVANZATI
+        </button>
+    </div>
+
+    <div class="advanced-filters" id="advFiltersBox">
+        <div class="filter-group">
+            <label>Dal Giorno</label>
+            <input type="date" class="filter-select" id="fDataDal" onchange="clearBasicDates(); renderList()">
+        </div>
+        <div class="filter-group">
+            <label>Al Giorno</label>
+            <input type="date" class="filter-select" id="fDataAl" onchange="clearBasicDates(); renderList()">
+        </div>
+        
+        <div class="filter-group" id="dettaglioMassaggioContainer" style="display:none;">
+            <label style="color:var(--accent)">Specifica Tipo Massaggio (Opzionale)</label>
+            <input type="text" class="filter-input" id="fDettaglioMassaggio" placeholder="Es: Decontratturante" onkeyup="renderList()">
+        </div>
+    </div>
+</div>
+
+<div class="main-content">
+    <div class="list-container" id="listView">
+        <div style="text-align:center; padding:50px; color:var(--text-muted); font-weight:bold; font-size:16px;">Sincronizzazione globale in corso...</div>
+    </div>
+</div>
+
+<div id="customerProfileModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box large-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid var(--border-line); padding-bottom: 15px; margin-bottom: 25px;">
+            <h2 style="margin:0; color:var(--accent); display:flex; align-items:center; gap:10px;"><i class="material-icons-round" style="font-size:36px;">account_circle</i><span id="cp_nome" style="text-transform:uppercase;">Cliente</span></h2>
+            <button class="btn-outline" style="border:none !important; cursor:pointer; font-size:28px; padding:0; margin:0;" onclick="document.getElementById('customerProfileModal').style.display='none'"><i class="material-icons-round">close</i></button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin-bottom: 30px;">
+            <div class="stat-card" style="border-bottom-color:var(--gold)"><div class="stat-lbl">Telefono</div><div id="cp_tel" class="stat-val" style="color:var(--text-main)">-</div></div>
+            <div class="stat-card" style="border-bottom-color:var(--accent)"><div class="stat-lbl">Data Nascita</div><div id="cp_dob" class="stat-val" style="color:var(--text-main)">-</div></div>
+            <div class="stat-card" style="border-bottom-color:var(--green)"><div class="stat-lbl">Spesa SPA Totale</div><div id="cp_spent" class="stat-val" style="color:var(--green)">0.00 €</div></div>
+        </div>
+        <div class="tabs-header"><button class="tab-btn active" onclick="sysOpenProfileTab('history', event)">Storico e Note Condivise</button><button class="tab-btn" onclick="sysOpenProfileTab('docs', event)">Moduli Privacy Firmati</button></div>
+        <div id="tab-history" class="tab-content active">
+            <div class="form-group-modal" style="margin-bottom:25px;"><label>Note Interne Cliente</label><textarea id="cp_note" rows="3" class="filter-input" style="width:100%; background:var(--bg-body)" placeholder="Preferenze, allergie..." onchange="sysSaveCustomerNote()"></textarea></div>
+            <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border-line); border-radius:12px; background:var(--bg-body);"><table class="compact-table"><thead><tr><th>Data</th><th>Struttura SPA</th><th>Trattamento / Op.</th><th style="text-align:right;">Costo</th></tr></thead><tbody id="cp_history"></tbody></table></div>
+        </div>
+        <div id="tab-docs" class="tab-content">
+            <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border-line); border-radius:12px; background:var(--bg-body);"><table class="compact-table"><thead><tr><th>Data Creazione</th><th>Nome Documento</th><th style="text-align:right;">Visualizza</th></tr></thead><tbody id="cp_docs_table"></tbody></table></div>
+        </div>
+    </div>
+</div>
+
+<div id="editModal" class="modal-overlay">
+    <div class="modal-box">
+        <h3 style="margin-top:0; color:var(--gold); border-bottom:1px solid var(--border-line); padding-bottom:10px; text-transform:uppercase;">Modifica Appuntamento</h3>
+        <input type="hidden" id="eId"><input type="hidden" id="eOldDate"><input type="hidden" id="eCab">
+        <div style="display:flex; gap:10px"><div class="form-group-modal" style="flex:1"><label>Data</label><input type="date" id="eDate" class="filter-input" style="width:100%"></div><div class="form-group-modal" style="flex:1"><label>Orario</label><input type="time" id="eOra" class="filter-input" style="width:100%"></div></div>
+        <div style="display:flex; gap:10px"><div class="form-group-modal" style="flex:1"><label>Camera</label><input type="number" id="eCam" class="filter-input" style="width:100%"></div><div class="form-group-modal" style="flex:1.5"><label>Telefono</label><input type="tel" id="eTel" class="filter-input" style="width:100%"></div></div>
+        <div class="form-group-modal"><label>Ospite</label><input type="text" id="eCog" class="filter-input" style="width:100%"></div>
+        <div class="form-group-modal"><label>Operatore</label><input type="text" id="eOp" class="filter-input" style="width:100%"></div>
+        <div style="background:var(--bg-body); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border-line);"><div style="font-size:11px; color:var(--text-muted); font-weight:bold; margin-bottom:5px;">SERVIZIO PRENOTATO</div><div id="eServName" style="font-weight:bold; font-size:15px; color:var(--accent);"></div></div>
+        <div class="form-group-modal"><label>Note Interne</label><textarea id="eNote" class="filter-input" style="width:100%" rows="2"></textarea></div>
+        
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:15px;">
+            <button class="btn-save" onclick="saveEdit()"><i class="material-icons-round">save</i> SALVA MODIFICHE</button>
+            <button class="btn-save btn-wa" onclick="shareWA()"><i class="material-icons-round">whatsapp</i> INVIA WHATSAPP</button>
+            <button class="btn-save btn-del" onclick="promptDelete(document.getElementById('eId').value, document.getElementById('eOldDate').value)"><i class="material-icons-round">delete</i> ELIMINA PRENOTAZIONE</button>
+            <button class="btn-save btn-outline" onclick="document.getElementById('editModal').style.display='none'">ANNULLA</button>
+        </div>
+    </div>
+</div>
+
+<div id="deleteModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box" style="max-width: 350px; text-align: center; z-index: 2500;">
+        <h3 style="margin-top:0; color:var(--red); border-bottom:1px solid var(--border-line); padding-bottom:10px;">ELIMINA PRENOTAZIONE</h3>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Inserisci il motivo dell'annullamento. L'azione sarà registrata.</p>
+        <input type="text" id="delReasonInput" class="filter-input" style="width:100%; margin-bottom: 20px;" placeholder="Motivo cancellazione..." onkeypress="if(event.key==='Enter'){ event.preventDefault(); confirmDelete(); }">
+        <div style="display:flex; gap:8px"><button class="btn-save btn-outline" style="flex:1; margin:0;" onclick="document.getElementById('deleteModal').style.display='none'">ANNULLA</button><button class="btn-save btn-del" style="flex:1; margin:0;" onclick="confirmDelete()">CONFERMA</button></div>
+    </div>
+</div>
+
+<script>
+    let allApps = [];
+    let globalCustomersList = [];
+    const localStructId = localStorage.getItem("tw_structure_id");
+    if(!localStructId) window.location.href="../login.html";
+
+    function showToast(msg) { const x = document.getElementById("toastBlue"); if(x) { x.className = "show"; document.getElementById("toastMsg").innerText = msg; setTimeout(() => x.className = x.className.replace("show", ""), 3000); } }
+
+    function initFilters() {
+        const today = new Date();
+        document.getElementById("fAnno").value = today.getFullYear().toString();
+        document.getElementById("fMese").value = String(today.getMonth() + 1).padStart(2, '0');
+        document.getElementById("fDataDal").value = "";
+        document.getElementById("fDataAl").value = "";
+    }
+    initFilters();
+
+    function tToM(t) { if(!t) return 0; const p = t.split(':'); return (parseInt(p[0])||0)*60 + (parseInt(p[1])||0); }
+    function mToT(m) { return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; }
+
+    // Toggle Filtri Avanzati
+    function toggleAdvancedFilters() {
+        const box = document.getElementById('advFiltersBox');
+        const btn = document.getElementById('btnToggleAdv');
+        if (box.classList.contains('open')) {
+            box.classList.remove('open');
+            btn.innerHTML = '<i class="material-icons-round">tune</i> FILTRI AVANZATI';
+        } else {
+            box.classList.add('open');
+            btn.innerHTML = '<i class="material-icons-round">expand_less</i> NASCONDI AVANZATI';
+        }
+    }
+
+    // Mutua Esclusione dei Filtri Data
+    function clearAdvancedDates() {
+        document.getElementById('fDataDal').value = '';
+        document.getElementById('fDataAl').value = '';
+    }
+    function clearBasicDates() {
+        document.getElementById('fAnno').value = 'all';
+        document.getElementById('fMese').value = 'all';
+    }
+
+    // Gestione Sub-Filtro Tipologia
+    function handleTypeChange() {
+        const tipo = document.getElementById("fTipo").value;
+        const dettContainer = document.getElementById("dettaglioMassaggioContainer");
+        const dettInput = document.getElementById("fDettaglioMassaggio");
+        
+        if(tipo === 'massaggi') {
+            dettContainer.style.display = 'flex';
+        } else {
+            dettContainer.style.display = 'none';
+            dettInput.value = '';
+        }
+        renderList();
+    }
+
+    // Motore Live-Predictive Search
+    let searchTimeout = null;
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+        const val = e.target.value.trim();
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            if(val.length >= 5 || val.length === 0) {
+                renderList();
+            }
+        }, 300); // 300ms di Debouncing per non friggere la CPU
+    });
+
+    // CARICAMENTO FIREBASE
+    firebase.database().ref('MASTER_ADMIN_DB/global_customers').on('value', snap => {
+        globalCustomersList = Object.entries(snap.val() || {}).map(([k, v]) => ({ id: k, ...v }));
+    });
+
+    firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId + '/app').on('value', snap => {
+        try {
+            const data = snap.val();
+            allApps = [];
+            if (data) {
+                Object.keys(data).forEach(dateStr => {
+                    const dayData = data[dateStr];
+                    if (!dayData) return;
+                    const dayArray = Array.isArray(dayData) ? dayData : Object.values(dayData);
+                    dayArray.forEach(app => {
+                        if(app && app.id) { 
+                            allApps.push({
+                                id: app.id, fullDate: dateStr, ora: app.ora || "00:00", cam: app.cam || "", cog: app.cog || "N.D.",
+                                serv: app.serv || "Generico", op: app.op || "-", price: app.price || 0, dur: app.dur || 30,
+                                eseguito: app.eseguito === true, pagato: app.pagato === true, tel: app.tel || "", note: app.note || "",
+                                cab: app.cab || "1", driveLink: app.driveLink || null
+                            }); 
+                        }
+                    });
+                });
+            }
+            allApps.sort((a, b) => (b.fullDate + " " + b.ora).localeCompare(a.fullDate + " " + a.ora));
+            populateOperators(); 
+            renderList();
+        } catch(e) {
+            document.getElementById("listView").innerHTML = `<div style="text-align:center; padding:40px; color:var(--red); font-weight:bold;">Impossibile leggere l'archivio.</div>`;
+        }
+    });
+
+    // Popola Dinamicamente la tendina Operatori
+    function populateOperators() {
+        const opSelect = document.getElementById("fOperatore");
+        const currentSelected = opSelect.value;
+        let ops = new Set();
+        
+        allApps.forEach(a => { if(a.op && a.op !== '-' && a.op.trim() !== '') ops.add(a.op); });
+        
+        let html = '<option value="all">Tutti gli Operatori</option>';
+        Array.from(ops).sort().forEach(op => { html += `<option value="${op}">${op}</option>`; });
+        
+        opSelect.innerHTML = html;
+        if(ops.has(currentSelected)) opSelect.value = currentSelected;
+    }
+
+    // Core Filtering Logic (Motore BI - Usato sia da List che da Export)
+    function getFilteredData() {
+        const query = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+        const fAnno = document.getElementById("fAnno").value;
+        const fMese = document.getElementById("fMese").value;
+        const fDal = document.getElementById("fDataDal").value;
+        const fAl = document.getElementById("fDataAl").value;
+        const fStato = document.getElementById("fStato").value;
+        const fTipo = document.getElementById("fTipo").value;
+        const fOp = document.getElementById("fOperatore").value;
+        const fDettaglio = document.getElementById("fDettaglioMassaggio").value.toLowerCase().trim();
+        
+        return allApps.filter(a => {
+            // Predictive Search Globale
+            if(query.length >= 5) {
+                const matchQuery = (a.cog || '').toLowerCase().includes(query) || (a.cam || '').toString().toLowerCase().includes(query) || (a.id || '').toLowerCase().includes(query);
+                if(!matchQuery) return false;
+            } else {
+                if(fDal || fAl) {
+                    if (fDal && a.fullDate < fDal) return false;
+                    if (fAl && a.fullDate > fAl) return false;
+                } else {
+                    const dParts = (a.fullDate || "").split('-'); 
+                    if(fAnno !== 'all' && dParts.length > 0 && dParts[0] !== fAnno) return false;
+                    if(fMese !== 'all' && dParts.length > 1 && dParts[1] !== fMese) return false;
+                }
+            }
+
+            // Filtro Operatore
+            if (fOp !== 'all' && a.op !== fOp) return false;
+
+            // Filtro Stato Pagamento
+            if(fStato === 'eseguito' && !a.eseguito) return false;
+            if(fStato === 'pagato' && !a.pagato) return false;
+            if(fStato === 'dapagare' && a.pagato) return false;
+
+            // Filtro Tipologia & Sub-Filtro
+            const servNome = (a.serv || '').toLowerCase();
+            if(fTipo === 'spa' && !servNome.includes('spa') && !servNome.includes('percors')) return false;
+            if(fTipo === 'massaggi') {
+                if(!servNome.includes('massagg') && !servNome.includes('ritual') && !servNome.includes('lomi') && !servNome.includes('thai')) return false; 
+                if(fDettaglio && !servNome.includes(fDettaglio)) return false;
+            }
+
+            return true;
+        });
+    }
+
+    function renderList() {
+        let filtered = getFilteredData();
+        const container = document.getElementById("listView");
+        
+        if(filtered.length === 0) {
+            container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted); font-size:16px;">Nessun appuntamento corrisponde ai criteri di ricerca.</div>`;
+            return;
+        }
+
+        let html = `
+        <div class="table-responsive">
+            <table class="compact-table">
+                <thead>
+                    <tr>
+                        <th>Nr. App.</th>
+                        <th>Cliente</th>
+                        <th>Data e Ora</th>
+                        <th style="min-width: 250px;">Trattamento</th>
+                        <th>Operatore</th>
+                        <th>Prezzo</th>
+                        <th style="text-align:center">Eseguito</th>
+                        <th style="text-align:center">Pagato</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        html += filtered.map(a => {
+            const dParts = (a.fullDate || "").split('-');
+            const displayDate = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : a.fullDate;
+            const safeName = (a.cog || 'N.D.').replace(/'/g, "\\'");
+            const shortId = a.id.replace("APP", "").substring(0, 6);
+
+            let rowClass = "";
+            if (a.pagato) rowClass = "row-pagato";
+            else if (a.eseguito) rowClass = "row-eseguito";
+
+            return `
+            <tr class="${rowClass}">
+                <td><span class="link-blue" onclick="openEditModal('${a.id}')">${shortId}</span></td>
+                <td><span class="client-name" onclick="sysOpenCustomerProfile(event, '${safeName}')">${a.cog || 'N.D.'}</span><br><span style="font-size:11px; color:var(--text-muted)">Cam: ${a.cam || '?'}</span></td>
+                <td><b>${displayDate}</b><br><span style="color:var(--text-muted);">${a.ora}</span></td>
+                <td style="white-space:normal; line-height:1.4;">${a.serv || '-'}</td>
+                <td><b>${a.op || '-'}</b></td>
+                <td><b>€ ${parseFloat(a.price||0).toFixed(2).replace('.', ',')}</b></td>
+                <td style="text-align:center;">
+                    <label class="switch" style="margin:0;">
+                        <input type="checkbox" class="eseg-switch" onchange="toggleState('${a.id}', '${a.fullDate}', 'eseguito')" ${a.eseguito ? 'checked' : ''}>
+                        <span class="slider"></span>
+                    </label>
+                </td>
+                <td style="text-align:center;">
+                    <label class="switch" style="margin:0;">
+                        <input type="checkbox" onchange="toggleState('${a.id}', '${a.fullDate}', 'pagato')" ${a.pagato ? 'checked' : ''}>
+                        <span class="slider"></span>
+                    </label>
+                </td>
+                <td style="text-align:center;">
+                    <i class="material-icons-round" style="color:var(--red); font-size:18px; cursor:pointer;" onclick="promptDelete('${a.id}', '${a.fullDate}')">delete</i>
+                </td>
+            </tr>`;
+        }).join('');
+
+        html += `</tbody></table></div>`;
+        container.innerHTML = html;
+    }
+
+    function toggleState(appId, date, field) {
+        const targetApp = allApps.find(a => a.id === appId); if(!targetApp) return;
+        const newVal = !targetApp[field];
+        firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId + '/app/' + date).once('value').then(snap => {
+            let dayArray = snap.val() || []; if(!Array.isArray(dayArray)) dayArray = Object.values(dayArray);
+            const idx = dayArray.findIndex(x => x && x.id === appId);
+            if(idx > -1) {
+                dayArray[idx][field] = newVal;
+                firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId + '/app/' + date).set(dayArray).then(() => {
+                    showToast("Aggiornato!");
+                });
+            }
+        });
+    }
+
+    window.currentOpenedCustomerId = null;
+    
+    window.sysOpenProfileTab = function(tabName, event) {
+        document.querySelectorAll('#customerProfileModal .tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('#customerProfileModal .tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tabName).classList.add('active');
+        if(event) event.currentTarget.classList.add('active');
+    };
+
+    window.sysOpenCustomerProfile = function(e, name) {
+        e.stopPropagation();
+        if(!name || name === 'N.D.') return;
+        
+        let custData = { tel: 'N.D.', dataNascita: 'N.D.', note: '', docs: {} };
+        let custId = null;
+        const target = globalCustomersList.find(c => c.nome && c.nome.toLowerCase() === name.toLowerCase());
+        
+        if(target) { custId = target.id; custData = target; }
+
+        document.getElementById('cp_nome').innerText = name;
+        document.getElementById('cp_tel').innerText = custData.tel || 'N.D.';
+        document.getElementById('cp_dob').innerText = custData.dataNascita ? custData.dataNascita.split('-').reverse().join('/') : 'N.D.';
+        document.getElementById('cp_note').value = custData.note || '';
+        window.currentOpenedCustomerId = custId;
+
+        let history = []; let totalSpent = 0;
+        allApps.forEach(a => {
+            if(a.cog && a.cog.toLowerCase() === name.toLowerCase()) {
+                let price = parseFloat(a.price) || 0;
+                if(a.pagato) totalSpent += price;
+                history.push({ date: a.fullDate, serv: a.serv||'-', op: a.op||'-', price: price });
+            }
+        });
+
+        document.getElementById('cp_spent').innerText = totalSpent.toFixed(2).replace('.', ',') + ' €';
+        history.sort((a,b) => b.date.localeCompare(a.date));
+        
+        const hBody = document.getElementById('cp_history');
+        hBody.innerHTML = history.map(h => {
+            return `<tr><td>${h.date.split('-').reverse().join('/')}</td><td>Questa Struttura</td><td>${h.serv}<br><span style="font-size:11px;color:var(--text-muted)">Op: ${h.op}</span></td><td style="text-align:right"><b>€ ${h.price.toFixed(2).replace('.',',')}</b></td></tr>`;
+        }).join('');
+        
+        if(history.length === 0) hBody.innerHTML = "<tr><td colspan='4' style='text-align:center; padding:20px; color:var(--text-muted)'>Nessun trattamento registrato.</td></tr>";
+
+        const docsTable = document.getElementById('cp_docs_table');
+        if(docsTable) {
+            docsTable.innerHTML = "";
+            if(custData.docs && Object.keys(custData.docs).length > 0) {
+                Object.entries(custData.docs).forEach(([docId, doc]) => {
+                    docsTable.innerHTML += `<tr><td>${(doc.dataInserimento||'-').split(',')[0]}</td><td><b>${doc.nomeDoc}</b></td><td style="text-align:right"><a href="${doc.link}" target="_blank" class="btn-action btn-sm btn-outline" style="background:rgba(16,185,129,0.1); color:var(--green); border-color:var(--green);"><i class="material-icons-round">picture_as_pdf</i></a></td></tr>`;
+                });
+            } else { docsTable.innerHTML = "<tr><td colspan='3' style='text-align:center; padding:20px; color:var(--text-muted)'>Nessun file associato.</td></tr>"; }
+        }
+
+        document.getElementById('customerProfileModal').style.display = 'flex';
+        sysOpenProfileTab('history');
+    }
+
+    window.sysSaveCustomerNote = function() {
+        const note = document.getElementById('cp_note').value;
+        if(window.currentOpenedCustomerId) {
+            firebase.database().ref('MASTER_ADMIN_DB/global_customers/' + window.currentOpenedCustomerId).update({ note: note });
+            showToast("Note aggiornate nel CRM!");
+        }
+    };
+
+    function openEditModal(id) {
+        const app = allApps.find(a => a.id === id);
+        if(!app) return;
+        document.getElementById("eId").value = app.id; document.getElementById("eOldDate").value = app.fullDate;
+        document.getElementById("eDate").value = app.fullDate; document.getElementById("eOra").value = app.ora;
+        document.getElementById("eCam").value = app.cam || ""; document.getElementById("eCog").value = app.cog || "";
+        document.getElementById("eTel").value = app.tel || ""; document.getElementById("eOp").value = app.op || "";
+        document.getElementById("eNote").value = app.note || ""; document.getElementById("eCab").value = app.cab || "1";
+        document.getElementById("eServName").innerText = `${app.serv || 'N.D.'} (${app.dur || 30} min - ${app.price || 0} €)`;
+        document.getElementById("editModal").style.display = "flex";
+    }
+
+    function saveEdit() {
+        const id = document.getElementById("eId").value; const selDate = document.getElementById("eDate").value; const oldDate = document.getElementById("eOldDate").value;
+        const app = allApps.find(a => a.id === id); if(!app) return;
+        app.ora = document.getElementById("eOra").value; app.cam = document.getElementById("eCam").value;
+        app.cog = document.getElementById("eCog").value.trim(); app.tel = document.getElementById("eTel").value.trim();
+        app.op = document.getElementById("eOp").value; app.note = document.getElementById("eNote").value;
+
+        const dbRefLocal = firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId);
+        if(oldDate !== selDate) {
+            dbRefLocal.child('app/' + oldDate).once('value').then(snap => {
+                let oldApps = snap.val() || []; if(!Array.isArray(oldApps)) oldApps = Object.values(oldApps);
+                oldApps = oldApps.filter(x => x && x.id !== id); dbRefLocal.child('app').child(oldDate).set(oldApps);
+            });
+        }
+        dbRefLocal.child('app/' + selDate).once('value').then(snap => {
+            let apps = snap.val() || []; if(!Array.isArray(apps)) apps = Object.values(apps);
+            const idx = apps.findIndex(x => x && x.id === id);
+            if(idx > -1) { apps[idx] = app; } else { apps.push(app); }
+            dbRefLocal.child('app').child(selDate).set(apps).then(() => { document.getElementById("editModal").style.display = "none"; showToast("Modifiche Salvate!"); });
+        });
+    }
+
+    function promptDelete(id, date) {
+        document.getElementById("eId").value = id; document.getElementById("eOldDate").value = date;
+        document.getElementById('delReasonInput').value = ""; document.getElementById('deleteModal').style.display = 'flex';
+        setTimeout(() => document.getElementById('delReasonInput').focus(), 100);
+    }
+
+    function confirmDelete() {
+        const motivo = document.getElementById('delReasonInput').value.trim();
+        if(!motivo) { showToast("Inserisci un motivo obbligatorio!"); return; }
+        const id = document.getElementById("eId").value; const d = document.getElementById("eOldDate").value;
+        const appToDel = allApps.find(a => a.id === id);
+
+        firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId + '/app/' + d).once('value').then(snap => {
+            let apps = snap.val() || []; if(!Array.isArray(apps)) apps = Object.values(apps);
+            apps = apps.filter(x => x && x.id !== id);
+            firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId).child('app').child(d).set(apps).then(() => {
+                if(appToDel) {
+                    appToDel.deleteReason = motivo; appToDel.date = d; appToDel.deletedAt = new Date().toLocaleString('it-IT');
+                    appToDel.deletedBy = localStorage.getItem("tw_user") || "Staff";
+                    firebase.database().ref('MASTER_ADMIN_DB/structures_data/' + localStructId).child('deleted_apps').push(appToDel);
+                }
+                document.getElementById("deleteModal").style.display = "none"; document.getElementById("editModal").style.display = "none";
+                showToast("Appuntamento Eliminato e Registrato.");
+            });
+        });
+    }
+
+    function shareWA() {
+        const telInput = document.getElementById("eTel").value;
+        const nome = document.getElementById("eCog").value || "Ospite";
+        const data = document.getElementById("eDate").value.split('-').reverse().join('/');
+        const ora = document.getElementById("eOra").value;
+        const servTestoBase = document.getElementById("eServName").innerText || "";
+        const servTesto = servTestoBase.split('(')[0].trim(); 
+
+        if(telInput) {
+            const appData = { nome: nome, data: data, ora: ora, servizio: servTesto, tel: telInput };
+            if(typeof window.sysOpenTemplateSelector === 'function') { window.sysOpenTemplateSelector(appData); } 
+            else { showToast("Errore: Modulo Template non trovato."); }
+        } else {
+            showToast("Devi prima inserire il numero di telefono del cliente.");
+        }
+    }
+    
+    // ==========================================
+    // MOTORE ESPORTAZIONE EXCEL (RISPETTA I FILTRI VISIVI E IL PRESET)
+    // ==========================================
+    function escapeHtml(text) {
+        if (!text) return "-";
+        return text.toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function exportDataToExcel() {
+        let filtered = getFilteredData(); // Esporta ESATTAMENTE ciò che è renderizzato
+        
+        if(filtered.length === 0) return showToast("Nessun dato corrispondente ai filtri da esportare.");
+
+        let tableHTML = `
+            <table border="1">
+                <thead>
+                    <tr style="background-color: #f8fafc; font-weight: bold; font-size: 14px;">
+                        <th style="padding: 10px;">DATA</th>
+                        <th style="padding: 10px;">ORARIO</th>
+                        <th style="padding: 10px;">NOME E COGNOME</th>
+                        <th style="padding: 10px;">CAMERA</th>
+                        <th style="padding: 10px;">TRATTAMENTO</th>
+                        <th style="padding: 10px;">OPERATORE</th>
+                        <th style="padding: 10px;">TELEFONO</th>
+                        <th style="padding: 10px;">NOTE</th>
+                        <th style="padding: 10px;">STATO</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        filtered.forEach(a => {
+            const dParts = (a.fullDate || "").split('-');
+            const dataStr = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : a.fullDate;
+            const ora = escapeHtml(a.ora);
+            const nome = escapeHtml(a.cog);
+            const cam = escapeHtml(a.cam);
+            const serv = escapeHtml(a.serv);
+            const op = escapeHtml(a.op);
+            const tel = escapeHtml(a.tel);
+            const note = escapeHtml(a.note);
+            
+            let statoArr = [];
+            if(a.eseguito) statoArr.push("Eseguito");
+            if(a.pagato) statoArr.push("Pagato");
+            if(statoArr.length === 0) statoArr.push("In Attesa / Non Pagato");
+            const stato = statoArr.join(" e ");
+
+            tableHTML += `
+                <tr>
+                    <td style="padding: 8px; text-align: center;">${dataStr}</td>
+                    <td style="padding: 8px; text-align: center;">${ora}</td>
+                    <td style="padding: 8px;">${nome}</td>
+                    <td style="padding: 8px; text-align: center;">${cam}</td>
+                    <td style="padding: 8px;">${serv}</td>
+                    <td style="padding: 8px; text-align: center;">${op}</td>
+                    <td style="padding: 8px; text-align: center;">${tel}</td>
+                    <td style="padding: 8px;">${note}</td>
+                    <td style="padding: 8px; font-weight: bold;">${stato}</td>
+                </tr>
+            `;
+        });
+
+        tableHTML += `</tbody></table>`;
+
+        const uri = 'data:application/vnd.ms-excel;base64,';
+        const template = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"></head><body>{table}</body></html>';
+        
+        const base64 = function(s) { return window.btoa(unescape(encodeURIComponent(s))) };
+        const format = function(s, c) { return s.replace(/{(\w+)}/g, function(m, p) { return c[p]; }) };
+        
+        const fAnno = document.getElementById("fAnno").value;
+        const fMese = document.getElementById("fMese").value;
+        
+        const ctx = { worksheet: 'Report_SPA', table: tableHTML };
+        const link = document.createElement("a");
+        link.download = `Export_Touch_Welness_SPA_${fAnno}_${fMese}.xls`;
+        link.href = uri + base64(format(template, ctx));
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+</body>
+</html>

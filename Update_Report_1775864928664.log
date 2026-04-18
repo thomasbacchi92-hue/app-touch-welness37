@@ -1,0 +1,12 @@
+🚀 AVVIO PATCH: Aggiornamento_Core_Persistenza_e_UI - 11/04/2026, 01:48:48
+======================================================
+[01:48:48] ✅ SUCCESS: Inizio scansione di: System.js
+[01:48:48] ✅ SUCCESS:   -> Op #1 (INSERT_BEFORE): Validata e Simulata con successo.
+[01:48:48] ❌ ERROR:   -> Op #2 FALLITA: Stringa target non trovata.
+[TARGET CERCATO]:
+reqRef.update(updateData).then(() => {
+        window.sysAuditLog('UPDATE_INFO', `Modifica dati cliente: ${name} ${cog} (Cam: ${cam})`, id);
+        closeSidebar(null, true);
+        showToast("Dati salvati");
+    });
+[01:48:48] ❌ ERROR: [FILE BLOCCATO] Le modifiche su System.js sono state annullate per prevenire errori.

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Agenda SPA - TOUCH WELNESS</title>
+
+<script>
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) && window.innerWidth <= 768) {
+        window.location.replace("Mobile/Mobile.html");
+    }
+</script>
+
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+<script src="DeviceSync.js"></script>
+<script src="System.js"></script>
+<script src="Menu.js"></script>
+
+<style>
+  :root { 
+      --bg-body: #0f172a; --bg-panel: #1e293b; --border-line: #334155; 
+      --text-main: #f8fafc; --text-muted: #94a3b8; 
+      --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --red: #ef4444; --purple: #a855f7;
+  }
+  :root.light-theme {
+      --bg-body: #f8fafc; --bg-panel: #ffffff; --border-line: #e2e8f0;
+      --text-main: #0f172a; --text-muted: #64748b;
+  }
+
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, sans-serif; background: var(--bg-body); margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; color: var(--text-main); }
+  
+  .navbar { background: var(--bg-body); color: var(--text-main); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 20; border-bottom: 1px solid var(--border-line); flex-shrink: 0; }
+  
+  .btn-menu { background: var(--gold); color: #0f172a; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 900; cursor: pointer; display:flex; align-items:center; gap:8px; font-size: 14px; box-shadow: 0 3px 0 #b45309; transition:0.2s; }
+  .btn-menu:active { transform: translateY(3px); box-shadow: none; }
+
+  .date-ctrl { display: flex; align-items: center; gap: 8px; background: var(--bg-panel); padding: 6px; border-radius: 10px; border: 1px solid var(--border-line); }
+  .btn-arrow { background: var(--accent); color: #0f172a; border: none; cursor: pointer; padding: 5px 8px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+  input[type="date"] { border: none; padding: 6px 10px; border-radius: 6px; font-weight: 900; font-size: 16px; outline: none; background: transparent; color: var(--text-main); color-scheme: dark; }
+
+  .layout { display: flex; flex: 1; overflow: hidden; width: 100%; position: relative; }
+  
+  .sidebar { width: 0; background: var(--bg-panel); border-right: 1px solid var(--border-line); transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; z-index:100; }
+  .sidebar.active { width: 380px; border-right: 2px solid var(--accent); }
+  .sidebar.request-mode { border-right-color: var(--purple); }
+  
+  .sidebar-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 25px; border-bottom: 1px solid var(--border-line); background: var(--bg-panel); flex-shrink: 0; }
+  .sidebar-body { flex: 1; overflow-y: auto; padding: 20px 25px 40px 25px; display: flex; flex-direction: column; }
+  
+  .grid-container { flex: 1; display: flex; gap: 12px; padding: 15px; overflow-x: auto; overflow-y: auto; background: var(--bg-body); position: relative; }
+
+  .colonna { flex: 1; min-width: 280px; background: var(--bg-panel); border-radius: 16px; border: 1px solid var(--border-line); height: fit-content; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+  .col-head { background: rgba(0,0,0,0.2); color: var(--text-main); padding: 12px; text-align: center; font-weight: 800; font-size: 13px; border-bottom: 2px solid var(--gold); position: sticky; top: 0; z-index: 2; text-transform: uppercase; }
+  
+  .time-row { display: flex; height: 60px; border-bottom: 1px solid var(--border-line); }
+  .time-lbl { width: 55px; background: rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: var(--text-muted); border-right: 1px solid var(--border-line); flex-shrink: 0; }
+  
+  .slot { flex: 1; cursor: pointer; position: relative; transition: background 0.2s ease, border 0.2s ease; }
+  .slot:hover { background: rgba(56, 189, 248, 0.05); }
+  .slot.drag-over { background: rgba(56, 189, 248, 0.2) !important; border: 2px dashed var(--accent) !important; z-index: 10; }
+  .app-base.dragging { opacity: 0.5; transform: scale(0.95); }
+
+  /* GHOST PER PRECISION DRAG 15 MINUTI */
+  .dragging-ghost-mini { width: 40px !important; height: 40px !important; background: var(--accent) !important; border: 2px solid white !important; border-radius: 8px !important; box-shadow: 0 8px 20px rgba(0,0,0,0.4); opacity: 0.9; pointer-events: none; position: absolute; top: -1000px; }
+
+  .app-base { background: #e0f2fe; color: #0c4a6e; border-left: 5px solid var(--accent); width: calc(100% - 4px); position: absolute; left: 2px; padding: 6px 10px; font-size: 11px; overflow:hidden; border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); display: flex; justify-content: space-between; align-items: flex-start; z-index: 5; cursor: grab; transition: transform 0.1s; }
+  .app-base:active { cursor: grabbing; }
+  .app-note-preview { margin-top: 4px; background: rgba(0,0,0,0.1); border-left: 2px solid rgba(255,255,255,0.4); padding: 4px 6px; border-radius: 4px; font-size: 9px; color: inherit; font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight:bold;}
+  .btn-quick-eseg { background: white; border: 2px solid #bae6fd; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--accent); transition: 0.2s; flex-shrink: 0; margin-left: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); pointer-events: auto; }
+
+  .app-base.eseguito-style { background: #fef9c3 !important; color: #854d0e !important; border-left-color: #eab308 !important; }
+  .app-base.eseguito-style .app-note-preview { border-left-color: #ca8a04 !important; background: rgba(202, 138, 4, 0.1) !important;}
+  .app-base.eseguito-style .btn-quick-eseg { background: #eab308 !important; color: white !important; border-color: #ca8a04 !important; }
+  .app-base.pagato-style { background: #dcfce7 !important; color: #064e3b !important; border-left-color: #10b981 !important; }
+  .app-base.pagato-style .app-note-preview { border-left-color: #10b981 !important; background: rgba(16, 185, 129, 0.1) !important; }
+  .app-base.pagato-style .btn-quick-eseg { background: #10b981 !important; color: white !important; border-color: #059669 !important; display: none; }
+  
+  .app-base.req-style { background: #f3e8ff; color: #581c87; border-left-color: var(--purple); cursor: pointer; animation: pulseReq 2s infinite; }
+  @keyframes pulseReq { 0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.4); } 70% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0); } 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); } }
+
+  .app-info-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; pointer-events: none; }
+  .app-base b { font-size: 13px; color: inherit; text-transform: uppercase; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; cursor:pointer;}
+  
+  .app-busy { background: rgba(0,0,0,0.1); width: 100%; height: 100%; position: absolute; top: 0; left: 0; border-left: 3px solid var(--border-line); z-index: 1; }
+  .app-busy.req-busy { background: rgba(168, 85, 247, 0.1); border-left-color: var(--purple); }
+
+  .shadow-block { background: repeating-linear-gradient(45deg, rgba(0,0,0,0.05), rgba(0,0,0,0.05) 10px, transparent 10px, transparent 20px); border-left: 3px dashed var(--text-muted); display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:10px; font-weight:bold; opacity: 0.8; }
+  .shadow-block i { font-size:14px; margin-right:5px; }
+
+  .zoom-controls { position: fixed; bottom: 20px; right: 20px; background: var(--bg-panel); padding: 8px 15px; border-radius: 30px; border: 1px solid var(--border-line); display: flex; align-items: center; gap: 10px; z-index: 1000; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+  .zoom-controls i { cursor: pointer; color: var(--accent); font-size: 24px; user-select: none; transition: 0.2s; }
+  .zoom-controls i:hover { transform: scale(1.1); }
+  .zoom-controls input[type="range"] { width: 100px; accent-color: var(--accent); cursor: pointer; }
+
+  .form-group { margin-bottom: 12px; width: 100%; position: relative; transition: 0.2s; }
+  .form-group label { display: block; font-size: 10px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+  .form-input { width: 100%; padding: 12px; border: 1px solid var(--border-line); border-radius: 8px; font-size: 13px; outline:none; background: var(--bg-body); color: var(--text-main); color-scheme: dark; transition:0.2s; box-sizing: border-box; }
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+
+  .note-wrapper { background: var(--bg-body); border: 1px solid var(--border-line); border-radius: 8px; overflow: hidden; margin-bottom: 12px; transition: 0.2s; flex-shrink: 0;}
+  .note-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
+  .note-header { background: rgba(0,0,0,0.2); padding: 8px 12px; font-size: 10px; font-weight: bold; color: var(--accent); text-transform: uppercase; border-bottom: 1px solid var(--border-line); display: flex; align-items: center; gap: 5px; }
+  .note-wrapper textarea { width: 100%; border: none; background: transparent; color: var(--text-main); padding: 12px; font-size: 13px; font-family: inherit; resize: vertical; outline: none; box-sizing: border-box; }
+
+  .btn-save { width: 100%; padding: 14px; background: var(--accent); color: #0f172a; border: none; border-radius: 8px; font-weight: 900; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; font-size:13px; box-sizing: border-box; flex-shrink: 0;}
+  .btn-save:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+  .btn-outline { background: transparent !important; color: var(--text-main) !important; border: 1px solid var(--border-line) !important; }
+
+  .switch-container { display: flex; align-items: center; justify-content: space-between; background: var(--bg-body); padding: 12px 15px; border-radius: 8px; border: 1px solid var(--border-line); margin-bottom: 12px; flex-shrink: 0;}
+  .switch-lbl { font-size: 12px; font-weight: bold; color: var(--text-main); text-transform: uppercase; margin: 0; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-line); transition: .4s; border-radius: 24px; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  input:checked + .slider { background-color: var(--green); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  .btn-add-service { width: 100%; padding: 12px; background: transparent; color: var(--text-main); border: 1px dashed var(--border-line); border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .selected-service-badge { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .selected-service-badge .info b { color: var(--green); display: block; font-size: 13px; margin-bottom: 2px; }
+  .selected-service-badge .info span { color: var(--text-muted); font-size: 10px; font-weight: bold; }
+  .selected-service-badge .icon-del { color: var(--red); background: rgba(239, 68, 68, 0.2); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer;}
+
+  .autocomplete-box { display: none; position: absolute; top: 100%; left: 0; width: 100%; background: var(--bg-panel); border: 1px solid var(--border-line); border-radius: 8px; max-height: 200px; overflow-y: auto; z-index: 99; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+  .auto-item { padding: 12px 15px; border-bottom: 1px solid var(--border-line); display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.2s; color: var(--text-main); font-size: 13px; }
+  .auto-item:last-child { border-bottom: none; }
+  .auto-item:hover { background: rgba(56, 189, 248, 0.1); border-left: 3px solid var(--accent); padding-left: 12px; }
+  .auto-item b { color: var(--accent); font-size: 14px; text-transform: uppercase; display:block; margin-bottom:3px; }
+  
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 4000; align-items: center; justify-content: center; backdrop-filter: blur(4px); padding: 15px; }
+  .modal-box { background: var(--bg-panel); padding: 25px; border-radius: 16px; width: 90%; max-width: 400px; border: 1px solid var(--border-line); display:flex; flex-direction:column; max-height: 85vh; }
+  .servizi-list-modal { display: flex; flex-direction: column; gap: 8px; flex:1; overflow-y: auto; margin-bottom: 15px; }
+  .serv-item { background: var(--bg-body); border: 1px solid var(--border-line); border-radius: 8px; padding: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--text-main); }
+  .serv-item.active { border-color: var(--accent); background: rgba(56,189,248,0.1); }
+
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .data-table th { color: var(--text-muted); padding: 12px; border-bottom: 2px solid var(--border-line); font-size: 11px; text-transform: uppercase; background: var(--bg-body); position: sticky; top:0; z-index:2;}
+  .data-table td { padding: 12px; border-bottom: 1px solid var(--border-line); color: var(--text-main); }
+  .clickable:hover { background: rgba(56,189,248,0.05); cursor: pointer; }
+  
+  .stat-card { padding: 15px; text-align: center; background: var(--bg-body); border-radius: 12px; border: 1px solid var(--border-line); border-bottom: 4px solid var(--accent); }
+  .stat-lbl { font-size: 10px; color: var(--text-muted); font-weight: bold; text-transform: uppercase; margin-bottom:5px; }
+
+  .tabs-header { display: flex; gap: 10px; margin-bottom: 15px; border-bottom: 2px solid var(--border-line); overflow-x: auto; padding-bottom:5px; }
+  .tab-btn { padding: 10px 15px; background: none; border: none; cursor: pointer; font-weight: bold; color: var(--text-muted); border-bottom: 3px solid transparent; white-space: nowrap; transition: 0.2s; }
+  .tab-btn:hover { color: var(--text-main); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  #toastBlue { visibility: hidden; min-width: 250px; background: var(--toast-blue, #2563eb); color: #fff; text-align: center; border-radius: 8px; padding: 16px; position: fixed; z-index: 9999; right: 30px; bottom: 30px; font-size: 13px; font-weight: bold; opacity: 0; transition: 0.5s; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+  #toastBlue.show { visibility: visible; opacity: 1; bottom: 40px; }
+
+  .hidden-by-settings { display: none !important; }
+
+</style>
+<script>
+    if(localStorage.getItem('tw_theme') === 'light') { document.documentElement.classList.add('light-theme'); }
+</script>
+</head>
+<body onclick="closeSidebar(event)">
+
+<div id="toastBlue"><i class="material-icons-round" style="vertical-align:middle; margin-right:5px">info</i> <span id="toastMsg">Notifica</span></div>
+
+<div class="navbar">
+  <div style="font-weight:900; color:var(--gold); letter-spacing:1px">TOUCH WELNESS <span style="font-size:10px; color:var(--text-muted)">AGENDA SPA</span></div>
+  <div class="date-ctrl" id="mainDateControls">
+    <button class="btn-arrow" onclick="sysChangeDate(-1)"><i class="material-icons-round">chevron_left</i></button>
+    <input type="date" id="mainDate" onchange="window.render()">
+    <button class="btn-arrow" onclick="sysChangeDate(1)"><i class="material-icons-round">chevron_right</i></button>
+  </div>
+  <div style="display:flex; gap:10px;">
+      <button class="btn-menu" onclick="window.toggleMenu(event)">MENU <i class="material-icons-round">menu</i></button>
+  </div>
+</div>
+
+<div class="layout">
+    
+    <div class="sidebar" id="sideForm" onclick="event.stopPropagation()">
+        
+        <div class="sidebar-header">
+            <h3 style="color:var(--gold); margin:0; text-transform:uppercase; font-size:16px;" id="sidebarTitle">Nuovo Appuntamento</h3>
+            <i class="material-icons-round" style="cursor:pointer; color:var(--text-muted); font-size:24px;" onclick="closeSidebar(null, true)">close</i>
+        </div>
+        
+        <div class="sidebar-body">
+            <input type="hidden" id="mId"><input type="hidden" id="mReqId"><input type="hidden" id="reqConfOldOra"><input type="hidden" id="mOldDate"><input type="hidden" id="aCab">
+            
+            <div style="display:flex; gap:10px; align-items:flex-end;">
+                <div class="form-group" style="flex:1"><label>Data</label><input type="date" id="aDate" class="form-input"></div>
+                <div class="form-group" style="flex:1">
+                    <label>Orario</label>
+                    <div style="display:flex; gap:5px;">
+                        <input type="time" id="aOra" class="form-input" style="font-weight:bold; color:var(--accent); margin-bottom:0;">
+                        <button class="btn-save btn-outline" style="width:auto; padding:0 10px; margin:0;" onclick="window.sysEnableTimePick(event)" title="Cambia Orario"><i class="material-icons-round">ads_click</i></button>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="display:flex; gap:10px">
+                <div class="form-group" style="flex:1" data-toggle="camera"><label>Camera</label><input type="number" id="aCam" class="form-input" placeholder="N°"></div>
+                <div class="form-group" style="flex:1.5" data-toggle="telefono"><label>Telefono</label><input type="tel" id="aTel" class="form-input" placeholder="Opzionale"></div>
+            </div>
+            
+            <div class="form-group">
+                <label>Ospite (Cerca o Scrivi)</label>
+                <input type="text" id="aCog" class="form-input" autocomplete="off" onkeyup="sysCheckCustomerInput()" placeholder="Nome Ospite...">
+                <div id="cogSuggestions" class="autocomplete-box"></div>
+            </div>
+
+            <div style="display:flex; gap:10px">
+                <div class="form-group" style="flex:1" data-toggle="nascita"><label>Data Nascita</label><input type="date" id="aDataNascita" class="form-input"></div>
+                <div class="form-group" style="flex:1" data-toggle="operatore"><label>Operatore</label><select id="aOp" class="form-input"></select></div>
+            </div>
+
+            <input type="hidden" id="aServ"><input type="hidden" id="aDur" value="30">
+            <input type="hidden" id="aPrice" value="0">
+            <input type="hidden" id="aBasePrice" value="0">
+            <input type="hidden" id="aDiscountType" value="euro">
+            
+            <div id="serviceRenderArea" style="margin-bottom:12px;"></div>
+
+            <div id="discountModule" style="display:none; background:var(--bg-body); border:1px solid var(--border-line); border-radius:8px; padding:12px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <label style="color:var(--gold); margin:0; font-size:10px; font-weight:bold;"><i class="material-icons-round" style="font-size:14px; vertical-align:middle;">local_offer</i> GESTIONE SCONTO</label>
+                    <i class="material-icons-round" style="font-size:16px; cursor:pointer; color:var(--text-muted);" onclick="sysRemoveDiscount()">close</i>
+                </div>
+                <div style="display:flex; gap:5px; margin-bottom:10px;">
+                    <button type="button" id="btnScontoPerc" class="btn-save btn-outline" style="flex:1; padding:8px; font-size:12px;" onclick="sysSetDiscountType('perc')">% Percentuale</button>
+                    <button type="button" id="btnScontoEuro" class="btn-save btn-outline" style="flex:1; padding:8px; font-size:12px; background:var(--accent); color:#0f172a;" onclick="sysSetDiscountType('euro')">€ Fisso</button>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <input type="number" id="discountValue" class="form-input" style="flex:1; text-align:center; font-size:16px; font-weight:bold; color:var(--gold);" placeholder="0" oninput="sysCalculatePrice()">
+                </div>
+            </div>
+            
+            <button type="button" id="btnShowDiscount" class="btn-save btn-outline" style="color:var(--gold); border-color:var(--gold); font-size:11px; padding:10px; margin-bottom:12px; border-style:dashed;" onclick="document.getElementById('discountModule').style.display='block'; this.style.display='none';">
+                <i class="material-icons-round" style="font-size:14px;">local_offer</i> APPLICA SCONTO
+            </button>
+            <div class="note-wrapper" data-toggle="note">
+                <div class="note-header"><i class="material-icons-round" style="font-size:14px">edit_note</i> Note Generali</div>
+                <textarea id="aNote" rows="2" placeholder="Preferenze o richieste..."></textarea>
+            </div>
+
+            <button type="button" id="btnShowPatologie" data-toggle="patologie" class="btn-save btn-outline" style="color:var(--red); border-color:var(--red); font-size:11px; padding:10px; margin-bottom:12px; border-style:dashed;" onclick="document.getElementById('patologieWrapper').style.display='block'; this.style.display='none';">
+                <i class="material-icons-round" style="font-size:14px;">medical_information</i> SEGNALA PATOLOGIE / NOTE MEDICHE
+            </button>
+
+            <div id="patologieWrapper" class="note-wrapper" style="display:none; border-color:var(--red);" data-toggle="patologie">
+                <div class="note-header" style="color:var(--red); background:rgba(239, 68, 68, 0.1); border-bottom-color:var(--red); display:flex; justify-content:space-between; align-items:center;">
+                    <span style="display:flex; align-items:center; gap:5px;"><i class="material-icons-round" style="font-size:14px">warning</i> Patologie (Modulo Privacy)</span>
+                    <i class="material-icons-round" style="font-size:16px; cursor:pointer; padding:2px;" title="Chiudi e rimuovi patologie" onclick="document.getElementById('patologieWrapper').style.display='none'; document.getElementById('btnShowPatologie').style.display='block'; document.getElementById('aPatologie').value='';">close</i>
+                </div>
+                <textarea id="aPatologie" rows="2" placeholder="Descrivi patologie (es. Problemi cervicali). Verrà incollato sul modulo."></textarea>
+            </div>
+            
+            <div class="switch-container" id="eseguitoSwitchBox" data-toggle="eseguito">
+                <label class="switch-lbl" style="color:var(--gold)">TRATTAMENTO ESEGUITO</label>
+                <label class="switch"><input type="checkbox" id="aEseguito"><span class="slider"></span></label>
+            </div>
+            
+            <div class="privacy-box" id="uiPrivacyBox" data-toggle="privacy" style="margin-bottom: 12px; padding: 15px; border: 1px dashed var(--accent); background: rgba(56, 189, 248, 0.05); border-radius: 8px;">
+                <label style="color:var(--accent); font-weight:bold; font-size:11px; display:block; margin-bottom:10px;"><i class="material-icons-round" style="font-size:14px; vertical-align:middle">verified_user</i> CONTRATTO E PRIVACY</label>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button type="button" class="btn-save btn-outline" style="flex:1; margin:0; font-size:11px; padding:10px;" onclick="window.checkAndSendPrivacy()"><i class="material-icons-round" style="font-size:16px;">tablet_android</i> INVIA A TABLET</button>
+                    <a id="uiPrivacyLink" href="#" target="_blank" class="btn-save" style="display:none; flex:1; margin:0; background:var(--green); color:white; text-decoration:none; font-size:11px; padding:10px;"><i class="material-icons-round" style="font-size:16px;">picture_as_pdf</i> VEDI PDF</a>
+                </div>
+            </div>
+            
+            <div style="display:flex; flex-direction:column; gap:10px; margin-top:5px;">
+                <button class="btn-save" id="btnSaveAppStandard" onclick="sysSaveApp()"><i class="material-icons-round">save</i> SALVA IN AGENDA</button>
+                
+                <button class="btn-save" id="btnSaveNote" style="display:none; background:var(--gold); color:#0f172a" onclick="sysSaveAppNote()"><i class="material-icons-round">sync</i> AGGIORNA INFO OSPITE</button>
+
+                <div id="editActionButtons" style="display:none; flex-direction:column; gap:10px;">
+                    <button type="button" class="btn-save" data-toggle="whatsapp" style="background:rgba(16,185,129,0.1); color:var(--green); border:1px solid rgba(16,185,129,0.3);" onclick="sysShareWA()"><i class="material-icons-round">whatsapp</i> INVIA WHATSAPP</button>
+                    <button type="button" class="btn-save" style="background:rgba(239, 68, 68, 0.1); color:var(--red); border:1px solid rgba(239, 68, 68, 0.3);" onclick="sysDelApp()"><i class="material-icons-round">delete</i> ELIMINA</button>
+                </div>
+                <div id="reqActionButtons" style="display:none; flex-direction:column; gap:10px;">
+                    <button type="button" class="btn-save" style="background:var(--purple); color:white" onclick="sysAcceptRequest()"><i class="material-icons-round">check_circle</i> ACCETTA IN AGENDA</button>
+                    
+                    <button class="btn-save btn-outline" id="btnSaveReq" style="color:var(--purple); border-color:var(--purple);" onclick="sysSaveRequest()"><i class="material-icons-round">sync</i> AGGIORNA INFO RICHIESTA</button>
+
+                    <button type="button" class="btn-save" style="background:rgba(239, 68, 68, 0.1); color:var(--red); border:1px solid rgba(239, 68, 68, 0.3);" onclick="sysPromptRejectRequest()"><i class="material-icons-round">cancel</i> RIFIUTA</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="grid-container" id="mainGrid"></div>
+
+    <div class="grid-container" id="crmView" style="display:none; flex-direction:column; padding:20px; align-items:center;">
+        <div style="width:100%; max-width:1000px; background:var(--bg-panel); border-radius:16px; border:1px solid var(--border-line); padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+            <h2 style="margin-top:0; color:var(--accent); display:flex; align-items:center; gap:10px; border-bottom:2px solid var(--border-line); padding-bottom:15px;">
+                <i class="material-icons-round">contact_page</i> Anagrafica Clienti SPA
+            </h2>
+            <div style="margin-bottom:20px; display:flex; gap:10px;">
+                <input type="text" id="searchLocalCRM" class="form-input" placeholder="Cerca cliente per nome o telefono..." onkeyup="sysRenderLocalCRM()" style="max-width:400px;">
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:10%; text-align:center" title="Stato Documenti">PRIVACY</th>
+                            <th>NOME CLIENTE</th>
+                            <th>TELEFONO</th>
+                            <th>DATA NASCITA</th>
+                            <th style="text-align:right">SCHEDA</th>
+                        </tr>
+                    </thead>
+                    <tbody id="localCRMTableBody">
+                        <tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted)">Caricamento...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div id="customerProfileModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box" style="max-width: 850px; width: 95%;">
+        
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid var(--border-line); padding-bottom: 15px; margin-bottom: 20px;">
+            <h2 style="margin:0; color:var(--accent); font-size:24px; display:flex; align-items:center; gap:10px;">
+                <i class="material-icons-round" style="font-size:32px;">account_circle</i>
+                <span id="cp_nome" style="text-transform:uppercase;">Cliente</span>
+            </h2>
+            <button class="btn-icon" style="font-size:28px; border:none; background:transparent; color:var(--text-muted); cursor:pointer;" onclick="document.getElementById('customerProfileModal').style.display='none'"><i class="material-icons-round">close</i></button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px;">
+            <div class="stat-card" style="border-bottom-color:var(--gold)"><div class="stat-lbl">Telefono</div><div id="cp_tel" style="font-size:18px; font-weight:bold; color:var(--text-main)">-</div></div>
+            <div class="stat-card" style="border-bottom-color:var(--accent)"><div class="stat-lbl">Data Nascita</div><div id="cp_dob" style="font-size:18px; font-weight:bold; color:var(--text-main)">-</div></div>
+            <div class="stat-card" style="border-bottom-color:var(--green)"><div class="stat-lbl">Spesa SPA (Rete)</div><div id="cp_spent" style="font-size:20px; font-weight:900; color:var(--green)">0.00 €</div></div>
+        </div>
+
+        <div class="tabs-header">
+            <button class="tab-btn active" onclick="sysOpenProfileTab('history')">Storico e Note</button>
+            <button class="tab-btn" onclick="sysOpenProfileTab('docs')">Documenti Firmati</button>
+        </div>
+
+        <div id="tab-history" class="tab-content active">
+            <div class="form-group" style="margin-bottom:20px;">
+                <label>Note Interne Cliente (Condivise)</label>
+                <textarea id="cp_note" rows="2" class="form-input" style="font-size:14px;" placeholder="Preferenze, allergie, note generali..." onchange="sysSaveCustomerNote()"></textarea>
+            </div>
+            <div style="max-height:250px; overflow-y:auto; border:1px solid var(--border-line); border-radius:12px; background:var(--bg-body);">
+                <table class="data-table">
+                    <thead><tr><th>Data</th><th>Struttura SPA</th><th>Trattamento / Operatore</th><th style="text-align:right;">Costo / Stato</th></tr></thead>
+                    <tbody id="cp_history"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tab-docs" class="tab-content">
+            <div style="max-height:250px; overflow-y:auto; border:1px solid var(--border-line); border-radius:12px; background:var(--bg-body);">
+                <table class="data-table">
+                    <thead><tr><th>Data Firma</th><th>Nome Documento Registrato</th><th style="text-align:right;">Azione</th></tr></thead>
+                    <tbody id="cp_docs_table"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="serviceSelectModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box">
+        <h3 style="margin-top:0; color:var(--text-main); font-size:15px; border-bottom:1px solid var(--border-line); padding-bottom:10px; margin-bottom:15px;">Seleziona Servizio</h3>
+        <input type="text" id="searchServiceInput" class="form-input" placeholder="🔍 Cerca trattamento veloce..." onkeyup="sysFilterServices()" style="margin-bottom:15px;">
+        <div class="servizi-list-modal" id="serviziUIList"></div>
+        <div style="display:flex; gap:8px">
+            <button class="btn-save btn-outline" style="flex:1; margin:0;" onclick="document.getElementById('serviceSelectModal').style.display='none'">ANNULLA</button>
+            <button class="btn-save" style="flex:1; margin:0; background:var(--green)" onclick="sysConfirmServiceSelection()">CONFERMA</button>
+        </div>
+    </div>
+</div>
+
+<div id="actionAuthModal" class="modal-overlay" onclick="if(event.target===this) { this.style.display='none'; if(typeof window.render === 'function') window.render(); }">
+    <div class="modal-box" style="max-width: 400px; text-align: center;">
+        <i class="material-icons-round" id="authActionIcon" style="font-size:48px; color:var(--red); margin-bottom:10px;">gavel</i>
+        <h3 id="authActionTitle" style="margin-top:0; color:var(--red); border-bottom:1px solid var(--border-line); padding-bottom:10px; text-transform:uppercase;">AUTORIZZAZIONE RICHIESTA</h3>
+        <p id="authActionDesc" style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">Questa azione richiede la firma digitale e sarà registrata nell'Audit Log.</p>
+        
+        <input type="text" id="authReasonInput" class="form-input" placeholder="Motivo obbligatorio dell'operazione..." style="margin-bottom: 15px;" autocomplete="off">
+        
+        <select id="authOperatorSelect" class="form-input" style="margin-bottom: 15px;">
+            <option value="">-- Chi sta eseguendo l'operazione? --</option>
+        </select>
+        
+        <input type="password" id="authPasswordInput" class="form-input" placeholder="La tua password personale..." style="margin-bottom: 20px;" onkeypress="if(event.key==='Enter'){ event.preventDefault(); sysConfirmSecurityAction(); }">
+        
+        <div style="display:flex; gap:8px">
+            <button class="btn-save btn-outline" style="flex:1; margin:0;" onclick="document.getElementById('actionAuthModal').style.display='none'; if(typeof window.render === 'function') window.render();">ANNULLA</button>
+            <button class="btn-save" id="authActionBtn" style="flex:1; margin:0; background:var(--red); color:#fff" onclick="sysConfirmSecurityAction()">CONFERMA</button>
+        </div>
+    </div>
+</div>
+
+<div id="shadowWarningModal" class="modal-overlay" onclick="if(event.target===this) this.style.display='none'">
+    <div class="modal-box" style="max-width: 400px; text-align: center;">
+        <i class="material-icons-round" style="font-size:48px; color:var(--gold); margin-bottom:10px;">cleaning_services</i>
+        <h3 style="margin-top:0; color:var(--gold); border-bottom:1px solid var(--border-line); padding-bottom:10px;">Orario di Riordino</h3>
+        <p style="font-size: 13px; color: var(--text-main); margin-bottom: 20px; line-height:1.5;">Attenzione: in questo momento la cabina dovrebbe essere in fase di pulizia e riordino (Blocco Ombra di 10 min).</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 25px;">Vuoi ignorare l'avviso e forzare l'inserimento del nuovo trattamento?</p>
+        
+        <div style="display:flex; gap:10px">
+            <button class="btn-save btn-outline" style="flex:1; margin:0;" onclick="document.getElementById('shadowWarningModal').style.display='none'">ANNULLA</button>
+            <button class="btn-save" style="flex:1; margin:0; background:var(--gold); color:#000;" onclick="sysConfirmShadowOverride()"><i class="material-icons-round">check</i> INSERISCI</button>
+        </div>
+    </div>
+</div>
+
+<div class="zoom-controls">
+    <i class="material-icons-round" onclick="sysSetZoom(-10)" title="Zoom Out">remove_circle_outline</i>
+    <input type="range" id="gridZoom" min="50" max="150" value="100" oninput="sysApplyZoom()">
+    <i class="material-icons-round" onclick="sysSetZoom(10)" title="Zoom In">add_circle_outline</i>
+</div>
+
+<script>
+    document.addEventListener('keydown', function(e) {
+        if(e.key === 'Escape') {
+            document.querySelectorAll('.modal-overlay').forEach(m => {
+                if(m.style.display === 'flex' || m.style.display === 'block') { m.style.display = 'none'; }
+            });
+            if(typeof closeSidebar === 'function') closeSidebar(null, true);
+            if(typeof window.render === 'function') window.render();
+        }
+    });
+
+    window.checkAndSendPrivacy = function() {
+        const structId = window.twStructId || localStorage.getItem('tw_structure_id');
+        if(!structId) return alert("Errore ID.");
+        const idInput = document.getElementById('mId'); const dateInput = document.getElementById('aDate');
+        const appId = (idInput && idInput.value) ? idInput.value : "APP" + Date.now();
+        const date = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().split('T')[0];
+        
+        const guestName = document.getElementById('aCog') && document.getElementById('aCog').value ? document.getElementById('aCog').value : "Ospite";
+        const guestPhone = document.getElementById('aTel') && document.getElementById('aTel').value ? document.getElementById('aTel').value : "Non inserito";
+        const guestDobRaw = document.getElementById('aDataNascita') && document.getElementById('aDataNascita').value ? document.getElementById('aDataNascita').value : "";
+        const guestDob = guestDobRaw ? guestDobRaw.split('-').reverse().join('/') : "___/___/____";
+        const signatureDate = new Date().toLocaleDateString('it-IT');
+        
+        const patologieTesto = document.getElementById('aPatologie') ? document.getElementById('aPatologie').value.trim() : "";
+        
+        firebase.database().ref(`MASTER_ADMIN_DB/structures_data/${structId}`).once('value').then(snap => {
+            const structData = snap.val() || {}; const activeDocNames = (structData.settings && structData.settings.active_docs) ? structData.settings.active_docs : [];
+            const allContracts = structData.contracts || {}; let docsPayload = [];
+            
+            if(activeDocNames.length === 0) {
+                docsPayload = [{ title: "Avviso", content: "Nessun documento configurato in Admin." }];
+            } else {
+                activeDocNames.forEach(name => {
+                    let foundContent = "Testo non trovato.";
+                    for(let key in allContracts) {
+                        let c = allContracts[key];
+                        if((c.documentName || key) === name && c.testoGenerato) {
+                            
+                            foundContent = c.testoGenerato
+                                .replace(/\{\{NOME_CLIENTE\}\}/gi, guestName)
+                                .replace(/\{\{TELEFONO\}\}/gi, guestPhone)
+                                .replace(/\{\{DATA_NASCITA\}\}/gi, guestDob)
+                                .replace(/\{\{DATA_FIRMA\}\}/gi, signatureDate);
+
+                            let tempDiv = document.createElement('div');
+                            tempDiv.innerHTML = foundContent;
+
+                            tempDiv.innerHTML = tempDiv.innerHTML.replace(/Data di [Nn]ascita[^_]*_+[\/]+_+[\/]+_+/g, 'Data di Nascita <b style="color:black">' + guestDob + '</b>');
+
+                            let patHtml = patologieTesto ? '<b style="color:black">' + patologieTesto + '</b>' : '............';
+                            tempDiv.innerHTML = tempDiv.innerHTML.replace(/Altro,\s*specificare:\s*\.+/gi, 'Altro, specificare: ' + patHtml);
+                            
+                            let currentHtml = tempDiv.innerHTML;
+                            currentHtml = currentHtml.replace(/☐(?=[\s\S]{0,40}Relax)/gi, '☑');
+                            currentHtml = currentHtml.replace(/☐(?=[\s\S]{0,80}buona salute)/gi, '☑');
+                            currentHtml = currentHtml.replace(/☐(?=[\s\S]{0,80}idoneo)/gi, '☑');
+                            tempDiv.innerHTML = currentHtml;
+
+                            const walk = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
+                            let textNodes = [];
+                            let n;
+                            while(n = walk.nextNode()) textNodes.push(n);
+
+                            textNodes.forEach(node => {
+                                let txt = node.nodeValue.toLowerCase();
+                                if(txt.includes("relax") || txt.includes("buona salute") || txt.includes("idoneo")) {
+                                    
+                                    let current = node.parentElement;
+                                    let found = false;
+                                    let attempts = 0;
+                                    
+                                    while(current && attempts < 5 && !found) {
+                                        let cb = current.querySelector('input[type="checkbox"]');
+                                        if(cb) {
+                                            cb.setAttribute("checked", "checked");
+                                            found = true;
+                                        } else {
+                                            let prevContainer = current.previousElementSibling;
+                                            if(prevContainer) {
+                                                let prevCb = prevContainer.querySelector('input[type="checkbox"]');
+                                                if(prevCb) {
+                                                    prevCb.setAttribute("checked", "checked");
+                                                    found = true;
+                                                } else if (prevContainer.nodeName === 'INPUT' && prevContainer.type === 'checkbox') {
+                                                    prevContainer.setAttribute("checked", "checked");
+                                                    found = true;
+                                                }
+                                            }
+                                        }
+                                        current = current.parentElement;
+                                        attempts++;
+                                    }
+                                }
+                            });
+
+                            foundContent = tempDiv.innerHTML;
+                            break;
+                        }
+                    }
+                    docsPayload.push({ title: name, content: foundContent });
+                });
+            }
+            if(window.DeviceSync && typeof window.DeviceSync.sendToMobile === 'function') { window.DeviceSync.sendToMobile(appId, date, docsPayload); } 
+            else { alert("Errore Sync. Svuota cache."); }
+        });
+    };
+    
+    window.addEventListener('DOMContentLoaded', () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        if(urlParams.get('view') === 'crm') { setTimeout(sysToggleLocalCRM, 500); }
+    });
+</script>
+</body>
+</html>
